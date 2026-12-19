@@ -10,6 +10,7 @@ import { useLayout, useStore } from '../store'
 import { CameraRig } from './CameraRig'
 import { Door } from './Door'
 import { Item } from './Item'
+import { Mochi } from './Mochi'
 import { Model } from './Model'
 import { RoomShell, SUN_LOCAL } from './RoomShell'
 import { Slot } from './Slot'
@@ -24,7 +25,8 @@ const LAMPS = {
   desk_lamp: { y: 0.3, out: 0, color: '#ffc98a', intensity: 0.7, distance: 2.2 },
 }
 
-export function Experience() {
+/** `live` is false while the landing page is up: the room is only a backdrop then. */
+export function Experience({ live = true }: { live?: boolean }) {
   const room = useStore((s) => s.room)
   const memories = useStore((s) => s.memories)
   const layout = useLayout()
@@ -110,6 +112,7 @@ export function Experience() {
             <Item key={`${room}-${m.id}`} memory={m} slot={layout.slots[m.slot]} />
           ))}
       </Suspense>
+      <Suspense fallback={null}>{live ? <Mochi /> : null}</Suspense>
 
       <EffectComposer multisampling={4}>
         <N8AO halfRes aoRadius={0.45} distanceFalloff={0.6} intensity={2.4} color="#2a1a30" />

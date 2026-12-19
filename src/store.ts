@@ -1,14 +1,30 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { cellKey, demoHouse, layoutRoom, MAX_ROOMS, neighbour, TEMPLATES, WALL_ORDER, type Cell, type Room, type TemplateId } from './house'
-import { demoMemories, KIND_INFO, uid, isLocked, isSealed, type BoxStyle, type Memory, type MemoryKind, type Thing } from './memories'
+import { scatter, starterMemories } from './seed'
+import { cellKey, demoHouse, layoutRoom, MAX_ROOMS, neighbour, TEMPLATES, WALL_ORDER, type Cell, type PaletteId, type Room, type TemplateId, type Wallpaper } from './house'
+import { demoMemories, KIND_INFO, uid, isLocked, isSealed, type BoxStyle, type Memory, type MemoryKind, type Pose, type Thing } from './memories'
+import { deleteMedia } from './media'
 import { deletePhoto } from './photos'
 import type { RoomId } from './rooms'
 
 type Phase = 'idle' | 'traveling' | 'inspecting'
 export type PlanMode = 'closed' | 'view' | 'edit'
 
+/** Who lives here. null until someone has moved in (the sample house has no owner). */
+export interface Profile {
+  name: string
+  houseName: string
+  since: number
+}
+
+export interface FirstRoom {
+  template: TemplateId
+  palette: PaletteId
+  wallpaper: Wallpaper
+}
+
 interface State {
+  profile: Profile | null
   room: RoomId
   rooms: Record<RoomId, Room>
   memories: Record<string, Memory>
@@ -25,8 +41,11 @@ interface State {
   /** Make a new memory and put it in your hands. */
   create: (kind: MemoryKind, title: string, color: string, style?: BoxStyle) => string | null
   update: (id: string, patch: Partial<Pick<Memory, 'title' | 'color'>>) => void
-  addThing: (id: string, thing: Omit<Thing, 'id' | 'at'>) => void
-  editThing: (id: string, thingId: string, patch: Partial<Pick<Thing, 'text' | 'photo'>>) => void
+  /** Returns the new thing's id (null if the memory can't be changed). */
+  addThing: (id: string, thing: Omit<Thing, 'id' | 'at'> & { at?: number }) => string | null
+  editThing: (id: string, thingId: string, patch: Partial<Omit<Thing, 'id'>>) => void
+  /** Remember where things came to rest in a keepsake box. */
+  setPoses: (id: string, poses: Record<string, Pose>) => void
   removeThing: (id: string, thingId: string) => void
   seal: (id: string, unlockAt: number) => void
   remove: (id: string) => void
@@ -39,6 +58,15 @@ interface State {
   /** Clear everything and start again from one empty room. */
   newHouse: (template: TemplateId) => void
   setPlan: (plan: PlanMode) => void
+
+  /** Show a single bare room while the first room is being chosen (nothing is kept). */
+  previewRoom: (first: FirstRoom) => void
+  /** Move in: a fresh house with the chosen first room and a few containers already lying about. */
+  moveIn: (profile: Omit<Profile, 'since'>, first: FirstRoom) => void
+  /** The furnished sample house, with its memories, for a look around. */
+  loadSample: () => void
+  /** Replace everything with a house saved elsewhere (the cloud). */
+  hydrate: (data: Saved) => void
 
   setRoom: (room: RoomId) => void
   setPhase: (phase: Phase) => void
@@ -59,6 +87,7 @@ export const useStore = create<State>()(
       }
 
       return {
+        profile: null,
         room: 'bedroom',
         rooms: demoHouse(),
         memories: demoMemories(),
@@ -107,9 +136,14 @@ export const useStore = create<State>()(
         update: (id, patch) => patchMemory(id, (m) => ({ ...m, ...patch })),
 
         addThing: (id, thing) => {
-          if (!editable(get().memories[id])) return
-          patchMemory(id, (m) => ({ ...m, things: [...m.things, { ...thing, id: uid(), at: Date.now() }] }))
+          if (!editable(get().memories[id])) return null
+          const tid = uid()
+          patchMemory(id, (m) => ({ ...m, things: [...m.things, { at: Date.now(), ...thing, id: tid }] }))
+          return tid
         },
+
+        setPoses: (id, poses) =>
+          patchMemory(id, (m) => ({ ...m, things: m.things.map((t) => (poses[t.id] ? { ...t, pose: poses[t.id] } : t)) })),
 
         editThing: (id, thingId, patch) => {
           if (!editable(get().memories[id])) return
@@ -119,7 +153,9 @@ export const useStore = create<State>()(
         removeThing: (id, thingId) => {
           const m = get().memories[id]
           if (!editable(m)) return
-          void deletePhoto(m!.things.find((t) => t.id === thingId)?.photo)
+          const t = m!.things.find((tt) => tt.id === thingId)
+          void deletePhoto(t?.photo)
+          void deleteMedia(t?.video ?? t?.audio)
           patchMemory(id, (mm) => ({ ...mm, things: mm.things.filter((t) => t.id !== thingId) }))
         },
 
@@ -132,7 +168,10 @@ export const useStore = create<State>()(
         remove: (id) => {
           const m = get().memories[id]
           if (!m || isLocked(m)) return
-          m.things.forEach((t) => void deletePhoto(t.photo))
+          m.things.forEach((t) => {
+            void deletePhoto(t.photo)
+            void deleteMedia(t.video ?? t.audio)
+          })
           const next = { ...get().memories }
           delete next[id]
           set({ memories: next, held: get().held === id ? null : get().held })
@@ -154,7 +193,8 @@ export const useStore = create<State>()(
             palette: look?.palette ?? t.palette,
             wallpaper: look?.wallpaper ?? t.wallpaper,
           }
-          set({ rooms: { ...rooms, [id]: room } })
+          const found = scatter(room, new Set(), 1 + Math.round(Math.random()))
+          set({ rooms: { ...rooms, [id]: room }, memories: { ...get().memories, ...Object.fromEntries(found.map((m) => [m.id, m])) } })
           return id
         },
 
@@ -189,6 +229,43 @@ export const useStore = create<State>()(
         },
 
         setPlan: (plan) => set({ plan }),
+
+        previewRoom: (first) => {
+          const t = TEMPLATES[first.template]
+          set({
+            rooms: { preview: { id: 'preview', name: t.name, template: first.template, cell: [0, 0], palette: first.palette, wallpaper: first.wallpaper } },
+            room: 'preview',
+            memories: {},
+            held: null,
+            inspecting: null,
+          })
+        },
+
+        moveIn: (profile, first) => {
+          Object.values(get().memories).forEach((m) => m.things.forEach((t) => void deletePhoto(t.photo)))
+          const id = uid()
+          const t = TEMPLATES[first.template]
+          const room: Room = { id, name: t.name, template: first.template, cell: [0, 0], palette: first.palette, wallpaper: first.wallpaper }
+          set({
+            profile: { ...profile, since: Date.now() },
+            rooms: { [id]: room },
+            room: id,
+            memories: starterMemories(room, profile.name),
+            held: null,
+            inspecting: null,
+            plan: 'closed',
+          })
+        },
+
+        loadSample: () =>
+          set({ profile: null, room: 'bedroom', rooms: demoHouse(), memories: demoMemories(), held: null, inspecting: null, plan: 'closed' }),
+
+        hydrate: (data) => {
+          const rooms = data.rooms && Object.keys(data.rooms).length ? data.rooms : get().rooms
+          const memories = rehome(rooms, data.memories ?? {})
+          const room = data.room && rooms[data.room] ? data.room : Object.keys(rooms)[0]
+          set({ profile: data.profile ?? get().profile, rooms, memories, room, held: null, inspecting: null })
+        },
         setRoom: (room) => set({ room }),
         setPhase: (phase) => set({ phase }),
         setOpeningDoor: (openingDoor) => set({ openingDoor }),
@@ -199,8 +276,8 @@ export const useStore = create<State>()(
     },
     {
       name: 'memory-house-v2',
-      version: 3,
-      partialize: (s) => ({ room: s.room, rooms: s.rooms, memories: s.memories, held: s.held }),
+      version: 4,
+      partialize: (s): Saved => ({ profile: s.profile, room: s.room, rooms: s.rooms, memories: s.memories, held: s.held }),
       // v2 houses had three fixed rooms: keep their memories, rehoused on the new furniture
       migrate: (persisted, version) => {
         const p = persisted as Partial<State>
@@ -213,11 +290,14 @@ export const useStore = create<State>()(
         const memories = rehome(rooms, p.memories ?? current.memories)
         const room = p.room && rooms[p.room] ? p.room : Object.keys(rooms)[0]
         const held = p.held && memories[p.held] && !memories[p.held].room ? p.held : null
-        return { ...current, rooms, memories, room, held }
+        return { ...current, profile: p.profile ?? null, rooms, memories, room, held }
       },
     },
   ),
 )
+
+/** What is kept between visits (and in the cloud). */
+export type Saved = Pick<State, 'profile' | 'room' | 'rooms' | 'memories' | 'held'>
 
 /** Make sure every memory sits on a real, unshared spot; move any that don't to the first free one. */
 function rehome(rooms: Record<RoomId, Room>, memories: Record<string, Memory>) {

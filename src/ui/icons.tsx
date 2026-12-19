@@ -1,4 +1,4 @@
-import { Archive, BedDouble, BookHeart, Gift, Hourglass, Image, LampDesk, Library, Sofa, Sprout, type LucideIcon } from 'lucide-react'
+import { Archive, Sparkle, BedDouble, BookHeart, Gift, Hourglass, Image, LampDesk, Library, Sofa, Sprout, type LucideIcon } from 'lucide-react'
 import type { TemplateId } from '../house'
 import type { MemoryKind } from '../memories'
 
@@ -7,6 +7,7 @@ export const KIND_ICON: Record<MemoryKind, LucideIcon> = {
   diary: BookHeart,
   capsule: Hourglass,
   frame: Image,
+  jar: Sparkle,
 }
 
 export const TEMPLATE_ICON: Record<TemplateId, LucideIcon> = {
@@ -18,5 +19,6 @@ export const TEMPLATE_ICON: Record<TemplateId, LucideIcon> = {
   sunroom: Sprout,
 }
 
-export const mascot = (pose: 'magpie' | 'magpie-wave' | 'magpie-peek' | 'magpie-sleep' | 'magpie-cheer' | 'magpie-hug') =>
-  `${import.meta.env.BASE_URL}mascot/${pose}.webp`
+export type MochiPose = 'mochi' | 'mochi-wave' | 'mochi-peek' | 'mochi-sleep' | 'mochi-cheer' | 'mochi-heart'
+/** Mochi, the house spirit, drawn in 2D for the interface. */
+export const mascot = (pose: MochiPose) => `${import.meta.env.BASE_URL}mascot/${pose}.webp`

@@ -28,6 +28,8 @@ export const MODELS = [
   'armchair',
   'coffee_table',
   'wardrobe',
+  'memory_jar',
+  'mochi',
   'dresser',
   'wall_frames',
   'wall_clock',
@@ -66,6 +68,9 @@ function shared(name: string, color: Color, side: Material['side']) {
   if (!m) {
     if (name.startsWith('Glow')) {
       m = new MeshBasicMaterial({ color: color.clone().multiplyScalar(4), toneMapped: false })
+    } else if (name.startsWith('Glass')) {
+      // see-through jars: faint tint, bright highlights, no depth writes so what's inside shows
+      m = new MeshStandardMaterial({ color, side, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false, envMapIntensity: 1.6 })
     } else {
       m = new MeshStandardMaterial({ color, side, ...surface(name), envMapIntensity: 0.9 })
     }
@@ -123,7 +128,7 @@ export function useModel(name: ModelName, accent?: string): Group {
         return
       }
       // thin cords and lit bulbs throw speckled, distracting shadows across the walls
-      o.castShadow = !(n.startsWith('Cord') || n.startsWith('Glow'))
+      o.castShadow = !(n.startsWith('Cord') || n.startsWith('Glow') || n.startsWith('Glass'))
       o.receiveShadow = true
       if (n.startsWith('Photo')) o.material = new MeshStandardMaterial({ color: src.color, roughness: 0.4, metalness: 0 })
       else if (n === 'AccentLight' && accentLight) o.material = shared(n, accentLight, src.side)

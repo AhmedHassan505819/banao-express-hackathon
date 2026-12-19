@@ -198,7 +198,7 @@ function RoomTile({
       <Icon size={20} strokeWidth={2} aria-hidden className="plan-icon" />
       <b>{room.name}</b>
       <small>{count === 1 ? '1 memory' : `${count} memories`}</small>
-      {here && <img className="here" src={mascot('magpie')} alt="" title="You are here" />}
+      {here && <img className="here" src={mascot('mochi')} alt="" title="You are here" />}
     </button>
   )
 }
@@ -229,7 +229,7 @@ function RoomCard({ room, here, memories, onGo }: { room: Room; here: boolean; m
       )}
       {here ? (
         <p className="you-are-here">
-          <img src={mascot('magpie')} alt="" /> You are here
+          <img src={mascot('mochi')} alt="" /> You are here
         </p>
       ) : (
         <button

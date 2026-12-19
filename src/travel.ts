@@ -42,7 +42,7 @@ export function travel(door: DoorDef) {
 }
 
 /** Lift the fade and show the room's name card. */
-function arrive() {
+export function arrive() {
   gsap
     .timeline()
     .to('#fade', { opacity: 0, duration: 0.5 }, 0)

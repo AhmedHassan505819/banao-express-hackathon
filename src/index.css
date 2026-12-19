@@ -501,7 +501,7 @@ button.link:hover { transform: none; }
   box-shadow: none;
 }
 .chip:hover { border-color: var(--ink); transform: none; }
-.chip.on { border-color: var(--ink); background: #fff0f5; }
+.chip.on, .chips button.on { border-color: var(--ink); background: #fff0f5; box-shadow: 0 2px 0 var(--ink); }
 .chip.wide { justify-content: center; padding: 0.65em; }
 .chip input[type='date'] { font: inherit; border: 0; background: transparent; color: inherit; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

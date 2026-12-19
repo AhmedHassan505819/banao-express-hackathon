@@ -2,6 +2,9 @@ import { del, get, set } from 'idb-keyval'
 import { useEffect, useState } from 'react'
 import { uid } from './memories'
 
+/** A copy saved to the signed-in account, if there is one (cloud.ts is only loaded when needed). */
+const remote = (id: string) => import('./cloud').then((c) => c.fetchRemoteBlob(id)).catch(() => null)
+
 /**
  * Photos live in IndexedDB (localStorage is too small for images); the memory itself only
  * keeps the photo id. Ids starting with "demo:" are illustrations drawn on the fly; "asset:" ids are bundled photos.
@@ -32,7 +35,7 @@ export async function photoUrl(id: string): Promise<string | null> {
   if (id.startsWith('demo:')) url = drawDemo(id.slice(5))
   else if (id.startsWith('asset:')) url = `${import.meta.env.BASE_URL}keepsakes/${id.slice(6)}`
   else {
-    const blob = await get<Blob>(id)
+    const blob = (await get<Blob>(id)) ?? (await remote(id))
     if (blob) url = URL.createObjectURL(blob)
   }
   if (url) urls.set(id, url)

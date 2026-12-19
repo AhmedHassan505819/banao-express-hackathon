@@ -870,7 +870,197 @@ def desk_lamp():
     return 0.007
 
 
+# ---------------------------------------------------------------- Mochi, the house spirit (the pet)
+
+def _ball(name, r, at, m, scale=(1, 1, 1), rot=(0, 0, 0), ink=None, segs=40):
+    """Smoother UV sphere than sphere(): `scale` is in the ball's own Blender axes (x, depth, height)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, segments=segs, ring_count=segs // 2, location=P(*at), rotation=rot)
+    return _finish(bpy.context.active_object, name, m, 0, 0, ink, scale)
+
+
+def mochi():
+    """Round cream house spirit, ~0.42 m tall, standing on the origin and facing +z.
+
+    Pivots the site animates: body_pivot (squash/bounce, everything but the feet), eye_l/eye_r_pivot
+    (scale y to blink), foot_l/foot_r_pivot (swing x to walk), arm_l/arm_r_pivot (rotate z to wave),
+    sprout_pivot (sway), tail_pivot. "_l" is the -x side (viewer's left when Mochi faces the camera).
+    """
+    fur, feet_m = mat("Fur", "#fff3e6"), mat("Feet", "#ffd9c2")
+    eye_m, hi_m = mat("Eye", "#2a1f33"), mat("GlowEye", "#ffffff")
+    blush_m, mouth_m = mat("Blush", "#ffb3c1"), mat("Mouth", "#3a2a4a")
+    leaf, leaf_d, tail_m = mat("Leaf", "#6cc57c"), mat("LeafDark", "#4fa862"), mat("Tail", "#ffe7a8")
+
+    R, SY, CY = 0.17, 0.9, 0.19  # body radius, vertical squash, centre height
+    RY = R * SY
+
+    def surf_z(x, y, out=0.0):
+        """z of the body's front surface at (x, y), pushed out by `out`."""
+        k = 1 - (x / R) ** 2 - ((y - CY) / RY) ** 2
+        return R * math.sqrt(max(k, 0)) + out
+
+    # feet: two soft beans poking out under the front of the body (not on body_pivot)
+    feet = {}
+    for side, s in (("l", -1), ("r", 1)):
+        fx = s * 0.075
+        fp = pivot(f"foot_{side}_pivot", (fx, 0.06, 0.02))
+        f = _ball(f"foot_{side}", 1, (fx, 0.032, 0.055), feet_m, scale=(0.048, 0.07, 0.032),
+                  rot=(0, 0, s * radians(12)), segs=28)
+        attach(fp, f)
+        feet[side] = fp
+
+    body = _ball("body", R, (0, CY, 0), fur, scale=(1, 1, SY), segs=48)
+    tufts = []
+    for i, (x, y, z, r, sc) in enumerate([
+        (-0.05, CY + RY - 0.012, 0.03, 0.04, (1.1, 1.0, 0.6)),
+        (0.055, CY + RY - 0.014, 0.0, 0.038, (1.0, 1.1, 0.6)),
+        (0.0, CY + RY - 0.012, -0.055, 0.036, (1.2, 0.9, 0.6)),
+        (-R + 0.012, CY + 0.05, -0.02, 0.034, (0.6, 1.0, 1.0)),
+        (R - 0.012, CY + 0.045, -0.03, 0.032, (0.6, 1.0, 1.0)),
+    ]):
+        tufts.append(_ball(f"tuft_{i}", r, (x, y, z), fur, scale=sc, segs=24))
+
+    # face
+    EX, EYE_Y = 0.058, CY + 0.03
+    eye_pivots = []
+    for side, s in (("l", -1), ("r", 1)):
+        x = s * EX
+        z = surf_z(x, EYE_Y, -0.004)
+        yaw = math.atan2(x, z)
+        ep = pivot(f"eye_{side}_pivot", (x, EYE_Y, z))
+        eye = _ball(f"eye_{side}", 1, (x, EYE_Y, z), eye_m, scale=(0.0225, 0.012, 0.03),
+                    rot=(0, 0, yaw), ink=0, segs=28)
+        def on_eye(dx, depth):  # point `dx` across and `depth` out of the eye, following its yaw
+            return x + depth * math.sin(yaw) + dx * math.cos(yaw), z + depth * math.cos(yaw) - dx * math.sin(yaw)
+        hx, hz = on_eye(-0.007, 0.008)
+        hi = _ball(f"eye_shine_{side}", 0.0075, (hx, EYE_Y + 0.011, hz), hi_m, ink=0, segs=16)
+        hx, hz = on_eye(0.008, 0.008)
+        hi2 = _ball(f"eye_shine2_{side}", 0.0035, (hx, EYE_Y - 0.012, hz), hi_m, ink=0, segs=12)
+        attach(ep, eye, hi, hi2)
+        eye_pivots.append(ep)
+
+    blushes = []
+    for s in (-1, 1):
+        x, y = s * 0.104, CY - 0.008
+        z = surf_z(x, y, -0.003)
+        blushes.append(_ball(f"blush_{s}", 1, (x, y, z), blush_m, scale=(0.024, 0.007, 0.013),
+                             rot=(0, 0, math.atan2(x, z)), ink=0, segs=20))
+
+    mouth_pts = []
+    for i in range(9):
+        t = -1 + i / 4
+        x, y = 0.016 * t, CY - 0.002 - 0.007 * (1 - t * t)
+        mouth_pts.append((x, y, surf_z(x, y, 0.001)))
+    mouth = tube("mouth", mouth_pts, 0.0028, mouth_m, ink=0)
+
+    # nub arms, hanging down-and-out from shoulders on the body surface (so they stay outside when raised)
+    arm_pivots = []
+    for side, s in (("l", -1), ("r", 1)):
+        sx, sy, down, reach = s * 0.158, CY - 0.02, radians(40), 0.042
+        ap = pivot(f"arm_{side}_pivot", (sx, sy, 0.025))
+        arm = _ball(f"arm_{side}", 1, (sx + s * reach * math.cos(down), sy - reach * math.sin(down), 0.025), fur,
+                    scale=(0.052, 0.031, 0.028), rot=(0, s * down, 0), segs=24)
+        attach(ap, arm)
+        arm_pivots.append(ap)
+
+    # leaf sprout on top
+    top = CY + RY
+    sp = pivot("sprout_pivot", (0, top - 0.008, 0))
+    stem = tube("sprout_stem", [(0, top - 0.012, 0), (0.002, top + 0.015, 0), (0.008, top + 0.035, 0)], 0.0045,
+                leaf_d, ink=0.004)
+    leaves = []
+    for s, m in ((-1, leaf), (1, leaf_d)):
+        lx, ly = 0.008 + s * 0.028, top + 0.047
+        leaves.append(_ball(f"leaf_{s}", 1, (lx, ly, 0), m, scale=(0.032, 0.018, 0.0065),
+                            rot=(0, -s * radians(28), s * radians(8)), ink=0.005, segs=24))
+    attach(sp, stem, *leaves)
+
+    # glowing tail puff at the back
+    ty = CY - 0.09
+    tz = -surf_z(0, ty, -0.012)
+    tp = pivot("tail_pivot", (0, ty, tz))
+    tail = _ball("tail", 0.034, (0, ty, tz - 0.022), tail_m, segs=24)
+    tufts_t = [_ball(f"tail_tuft_{i}", 0.018, (dx, ty + dy, tz - 0.038), tail_m, ink=0, segs=16)
+               for i, (dx, dy) in enumerate([(-0.016, 0.012), (0.017, 0.008), (0.0, -0.016)])]
+    attach(tp, tail, *tufts_t)
+
+    bp = pivot("body_pivot", (0, 0, 0))
+    attach(bp, body, *tufts, *eye_pivots, *blushes, mouth, *arm_pivots, sp, tp)
+    return 0.007
+
+
+# ---------------------------------------------------------------- voice memory jar
+
+def _lathe(name, profile, m, steps=48):
+    """Surface of revolution around the vertical axis from three.js (radius, y) points."""
+    me = bpy.data.meshes.new(name)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    bm = bmesh.new()
+    vs = [bm.verts.new((r, 0, y)) for r, y in profile]
+    es = [bm.edges.new((a, b)) for a, b in zip(vs, vs[1:])]
+    bmesh.ops.spin(bm, geom=vs + es, axis=(0, 0, 1), cent=(0, 0, 0), steps=steps, angle=2 * math.pi,
+                   use_merge=True)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    return _finish(o, name, m, 0, 0, None)
+
+
+def memory_jar():
+    """Glass jar for recorded voice memories (the site fills it with fireflies). The cork tips back on lid_pivot."""
+    glass, cork = mat("Glass", "#dff3ff"), mat("Cork", "#c9955f")
+    acc, paper = mat("Accent", "#f4a6b8"), mat("Paper", "#fffdf7")
+    RB, RN, Y_SH, Y_NK, Y_TOP = 0.1, 0.055, 0.165, 0.238, 0.272
+    prof = [(0, 0), (0.08, 0), (0.093, 0.004), (0.099, 0.013), (RB, 0.026), (RB, Y_SH)]
+    for i in range(1, 9):  # rounded shoulder
+        a = i / 8 * math.pi / 2
+        prof.append((RN + (RB - RN) * math.cos(a), Y_SH + (Y_NK - Y_SH) * math.sin(a)))
+    prof += [(RN, Y_TOP - 0.012), (RN + 0.008, Y_TOP - 0.008), (RN + 0.008, Y_TOP - 0.002), (RN + 0.002, Y_TOP)]
+    jar = _lathe("jar", prof, glass)
+    sol = jar.modifiers.new("thick", "SOLIDIFY")
+    sol.thickness = 0.004
+    sol.offset = -1
+    jar["ink"] = 0  # an inverted hull would show through the transparent glass as a grey film
+
+    # ribbon round the neck with a bow at the front, and a paper tag on a string
+    yr = Y_NK + 0.012
+    torus("ribbon", RN + 0.004, 0.006, (0, yr, 0), acc, scale=(1, 1, 1.5), ink=0.004)
+    for s in (-1, 1):
+        torus(f"bow_{s}", 0.02, 0.006, (s * 0.02, yr + 0.004, RN + 0.012), acc,
+              rot=(radians(90), radians(-s * 25), 0), scale=(1.4, 1, 1), ink=0.003)
+        # tails drape over the shoulder, kept just outside the glass
+        tube(f"bow_tail_{s}", [(s * 0.004, yr, RN + 0.014), (s * 0.014, yr - 0.022, 0.089),
+                               (s * 0.017, yr - 0.045, 0.106)], 0.004, acc, ink=0.003)
+    sphere("bow_knot", 0.009, (0, yr + 0.002, RN + 0.013), acc, ink=0.003)
+    ang = radians(38)
+    tag_y = Y_SH - 0.03
+    tx, tz = (RB + 0.006) * math.sin(ang), (RB + 0.006) * math.cos(ang)
+    ax, az = (RN + 0.01) * math.sin(radians(30)), (RN + 0.01) * math.cos(radians(30))
+    tube("tag_string", [(ax, yr - 0.004, az), (tx * 0.92, (yr + tag_y) / 2 + 0.02, tz * 0.92 + 0.012),
+                        (tx, tag_y + 0.03, tz)], 0.0016, mat("String", "#a66d48"), ink=0)
+    box("tag", (0.042, 0.058, 0.003), (tx, tag_y, tz), paper, bevel=0.001, ry=ang,
+        rot=(0, radians(-6), ang), ink=0.003)
+    nx, nz = (RB + 0.009) * math.sin(ang), (RB + 0.009) * math.cos(ang)
+    cyl("tag_heart", 0.007, 0.002, (nx, tag_y - 0.004, nz), acc, rot=(radians(90), 0, ang), bevel=0, ink=0)
+    cyl("tag_hole", 0.003, 0.002, (nx, tag_y + 0.021, nz), mat("String", "#a66d48"), rot=(radians(90), 0, ang),
+        bevel=0, ink=0)
+
+    # cork, hinged at the back of the neck
+    hinge = pivot("lid_pivot", (0, Y_TOP, -RN))
+    plug = cyl("cork", RN - 0.006, 0.045, (0, Y_TOP + 0.005, 0), cork, r2=RN + 0.006, verts=32, bevel=0.006)
+    cap = cyl("cork_top", RN + 0.006, 0.006, (0, Y_TOP + 0.03, 0), mat("CorkDark", "#a8784a"), verts=32,
+              bevel=0.002, ink=0)
+    attach(hinge, plug, cap)
+    return 0.006
+
+
 ASSETS = {
+    "mochi": mochi,
+    "memory_jar": memory_jar,
     "photo_frame": photo_frame,
     "diary": diary,
     "keepsake_box": keepsake_box,

@@ -1,0 +1,145 @@
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { PALETTES, TEMPLATE_IDS, TEMPLATES, WALLPAPERS, type PaletteId, type TemplateId, type Wallpaper } from '../house'
+import { useStore, type FirstRoom } from '../store'
+import { mascot, TEMPLATE_ICON, type MochiPose } from './icons'
+import { useDrift } from './Landing'
+
+type Step = 'name' | 'house' | 'room'
+const STEPS: Step[] = ['name', 'house', 'room']
+
+/**
+ * Moving in: Mochi asks your name, what the house is called, and which room comes first.
+ * The room behind changes as you choose, so you see it before you move in.
+ */
+export function Onboarding({ loading, progress, onBack, onDone }: { loading: boolean; progress: number; onBack: () => void; onDone: () => void }) {
+  const [step, setStep] = useState<Step>('name')
+  const [name, setName] = useState(useStore.getState().profile?.name ?? '')
+  const [houseName, setHouseName] = useState('')
+  const [first, setFirst] = useState<FirstRoom>({ template: 'bedroom', palette: TEMPLATES.bedroom.palette, wallpaper: TEMPLATES.bedroom.wallpaper })
+  const input = useRef<HTMLInputElement>(null)
+  useDrift(true)
+
+  useEffect(() => input.current?.focus(), [step])
+  // show the room being chosen, live, behind the card
+  useEffect(() => {
+    if (step === 'room') useStore.getState().previewRoom(first)
+  }, [step, first])
+
+  const trimmed = name.trim()
+  const defaultHouse = trimmed ? `${trimmed}'s house` : 'My house'
+  const i = STEPS.indexOf(step)
+  const next = () => {
+    if (step === 'name') {
+      if (!houseName) setHouseName(defaultHouse)
+      setStep('house')
+    } else if (step === 'house') setStep('room')
+    else {
+      useStore.getState().moveIn({ name: trimmed, houseName: houseName.trim() || defaultHouse }, first)
+      onDone()
+    }
+  }
+  const back = () => (i === 0 ? onBack() : setStep(STEPS[i - 1]))
+
+  const pickTemplate = (t: TemplateId) => setFirst({ template: t, palette: TEMPLATES[t].palette, wallpaper: TEMPLATES[t].wallpaper })
+
+  const say: Record<Step, { pose: MochiPose; line: string }> = {
+    name: { pose: 'mochi-wave', line: "Hi! I'm Mochi. I look after this house. What should I call you?" },
+    house: { pose: 'mochi-peek', line: `Nice to meet you${trimmed ? `, ${trimmed}` : ''}. Every house needs a name.` },
+    room: { pose: 'mochi-cheer', line: 'Which room should we start with? You can add more later.' },
+  }
+
+  return (
+    <div className={`onboard step-${step}`}>
+      <form
+        className="ob-card"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (step !== 'room' || !loading) next()
+        }}
+      >
+        <div className="ob-progress" aria-label={`Step ${i + 1} of 3`}>
+          {STEPS.map((s, k) => (
+            <span key={s} className={k <= i ? 'on' : ''} />
+          ))}
+        </div>
+
+        <div className="ob-say">
+          <img src={mascot(say[step].pose)} alt="" key={step} />
+          <p className="ob-bubble">{say[step].line}</p>
+        </div>
+
+        {step === 'name' && (
+          <label className="field">
+            <span>Your name</span>
+            <input ref={input} value={name} maxLength={30} autoComplete="given-name" placeholder="Your first name" onChange={(e) => setName(e.target.value)} />
+          </label>
+        )}
+
+        {step === 'house' && (
+          <label className="field">
+            <span>House name</span>
+            <input ref={input} value={houseName} maxLength={40} placeholder={defaultHouse} onChange={(e) => setHouseName(e.target.value)} />
+          </label>
+        )}
+
+        {step === 'room' && (
+          <div className="ob-room">
+            <div className="ob-templates" role="radiogroup" aria-label="First room">
+              {TEMPLATE_IDS.map((t) => {
+                const Icon = TEMPLATE_ICON[t]
+                return (
+                  <button
+                    type="button"
+                    key={t}
+                    role="radio"
+                    aria-checked={first.template === t}
+                    className={`ob-template${first.template === t ? ' on' : ''}`}
+                    onClick={() => pickTemplate(t)}
+                  >
+                    <Icon size={20} strokeWidth={2} aria-hidden />
+                    <b>{TEMPLATES[t].name}</b>
+                    <small>{TEMPLATES[t].blurb}</small>
+                  </button>
+                )
+              })}
+            </div>
+            <div className="ob-look">
+              <div className="swatches" role="radiogroup" aria-label="Colours">
+                {(Object.keys(PALETTES) as PaletteId[]).map((p) => (
+                  <button
+                    type="button"
+                    key={p}
+                    role="radio"
+                    aria-checked={first.palette === p}
+                    aria-label={PALETTES[p].name}
+                    className={first.palette === p ? 'on' : ''}
+                    style={{ background: `linear-gradient(135deg, ${PALETTES[p].wall} 50%, ${PALETTES[p].accent} 50%)` }}
+                    onClick={() => setFirst({ ...first, palette: p })}
+                  />
+                ))}
+              </div>
+              <div className="chips" role="radiogroup" aria-label="Wallpaper">
+                {(Object.keys(WALLPAPERS) as Wallpaper[]).map((w) => (
+                  <button type="button" key={w} role="radio" aria-checked={first.wallpaper === w} className={first.wallpaper === w ? 'on' : ''} onClick={() => setFirst({ ...first, wallpaper: w })}>
+                    {WALLPAPERS[w]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="ob-actions">
+          <button type="button" className="ghost" onClick={back}>
+            <ArrowLeft size={16} strokeWidth={2.5} aria-hidden /> Back
+          </button>
+          <button type="submit" disabled={(step === 'name' && !trimmed) || (step === 'room' && loading)}>
+            {step === 'room' ? (loading ? `Unpacking… ${Math.round(progress)}%` : 'Move in') : 'Next'}
+            {!(step === 'room' && loading) && <ArrowRight size={16} strokeWidth={2.5} aria-hidden />}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}

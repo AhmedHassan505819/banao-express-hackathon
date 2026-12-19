@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
-import { CanvasTexture, MathUtils, Mesh, SRGBColorSpace, TextureLoader, type MeshStandardMaterial, type Object3D, type Texture } from 'three'
+import { useEffect, useMemo, useRef } from 'react'
+import { CanvasTexture, Color, MathUtils, Mesh, SRGBColorSpace, TextureLoader, type MeshStandardMaterial, type Object3D, type Texture } from 'three'
 import { isLocked, isSealed, modelOf, type Memory } from '../memories'
 import { usePhotoUrl } from '../photos'
 import { useNow } from '../useNow'
@@ -93,5 +93,37 @@ export function ItemModel({ memory, open = false }: { memory: Memory; open?: boo
     }
   })
 
-  return <primitive object={root} />
+  return (
+    <>
+      <primitive object={root} />
+      {memory.kind === 'jar' && <Fireflies count={memory.things.filter((t) => t.audio).length} color={memory.color} />}
+    </>
+  )
+}
+
+/** One glowing firefly in the jar for every voice note kept in it. */
+function Fireflies({ count, color }: { count: number; color: string }) {
+  const flies = useRef<(Mesh | null)[]>([])
+  const seeds = useMemo(() => Array.from({ length: Math.min(count, 16) }, (_, i) => ({ a: i * 2.39, s: 0.6 + ((i * 37) % 10) / 12, h: 0.06 + ((i * 53) % 10) / 55 })), [count])
+  const glow = useMemo(() => new Color(color).lerp(new Color('#fff2a8'), 0.6).multiplyScalar(5), [color])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    seeds.forEach((sd, i) => {
+      const m = flies.current[i]
+      if (!m) return
+      const a = sd.a + t * 0.6 * sd.s
+      m.position.set(Math.cos(a) * 0.05, sd.h + Math.sin(t * 1.3 * sd.s + sd.a) * 0.02, Math.sin(a) * 0.05)
+      m.scale.setScalar(0.7 + 0.3 * Math.sin(t * 3 * sd.s + i))
+    })
+  })
+  return (
+    <>
+      {seeds.map((_, i) => (
+        <mesh key={i} ref={(m) => void (flies.current[i] = m)}>
+          <sphereGeometry args={[0.009, 8, 6]} />
+          <meshBasicMaterial color={glow} toneMapped={false} />
+        </mesh>
+      ))}
+    </>
+  )
 }

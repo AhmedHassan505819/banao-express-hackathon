@@ -4,7 +4,7 @@ import { BOX_STYLES, boxImage, KIND_INFO, type BoxStyle, type MemoryKind } from 
 import { useStore } from '../store'
 import { KIND_ICON } from './icons'
 
-const KINDS: MemoryKind[] = ['box', 'diary', 'capsule', 'frame']
+const KINDS: MemoryKind[] = ['box', 'diary', 'capsule', 'frame', 'jar']
 const STYLES = Object.keys(BOX_STYLES) as BoxStyle[]
 
 export function CreateMemory() {

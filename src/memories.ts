@@ -1,6 +1,6 @@
 import type { RoomId } from './rooms'
 
-export type MemoryKind = 'box' | 'diary' | 'capsule' | 'frame'
+export type MemoryKind = 'box' | 'diary' | 'capsule' | 'frame' | 'jar'
 export type BoxStyle = 'gift' | 'heart' | 'shoebox' | 'tin' | 'suitcase'
 export type ItemModelName =
   | 'keepsake_box'
@@ -11,6 +11,7 @@ export type ItemModelName =
   | 'diary'
   | 'time_capsule'
   | 'photo_frame'
+  | 'memory_jar'
 
 /** Little keepsake cut-outs that can go inside a box or capsule (public/keepsakes/<id>.webp). */
 export const KEEPSAKES = {
@@ -34,14 +35,33 @@ export const KEEPSAKES = {
 export type KeepsakeId = keyof typeof KEEPSAKES
 export const keepsakeUrl = (id: KeepsakeId) => `${import.meta.env.BASE_URL}keepsakes/${id}.webp`
 
-/** One thing kept inside a memory: a note, a diary entry, a letter, a photo or a keepsake, with words. */
+/** Where a thing came to rest inside a keepsake box (box-local metres, quaternion). */
+export interface Pose {
+  p: [number, number, number]
+  q: [number, number, number, number]
+}
+
+/**
+ * One thing kept inside a memory: a note, a diary entry, a letter, a photo, a video, a voice note
+ * or a keepsake, with words. What it looks like in a box comes from the media itself.
+ */
 export interface Thing {
   id: string
   text: string
-  photo?: string // photo id, see photos.ts
+  photo?: string // photo id, see photos.ts (img:, demo:, asset:)
+  video?: string // vid: id, see media.ts
+  audio?: string // aud: id, see media.ts
   sticker?: KeepsakeId
+  tint?: string // main colour of the photo or video, for tape, labels and glow
+  mood?: string // diary entries: an emoji-free mood word, e.g. 'sunny'
+  pose?: Pose // keepsake boxes: where it settled
   at: number
 }
+
+/** What a thing turns into when it lands in a box. */
+export type ThingShape = 'polaroid' | 'film' | 'cassette' | 'note' | 'sticker'
+export const shapeOf = (t: Thing): ThingShape =>
+  t.video ? 'film' : t.audio ? 'cassette' : t.photo ? 'polaroid' : t.sticker ? 'sticker' : 'note'
 
 export interface Memory {
   id: string
@@ -84,6 +104,14 @@ export const KIND_INFO: Record<
     blurb: 'Seal letters and keepsakes until a date you choose.',
     colors: ['#7fd6c8', '#f4a6b8', '#b48cf0', '#ffd56b', '#8ecbff'],
     placeholder: 'Open on my 30th birthday',
+  },
+  jar: {
+    name: 'Memory jar',
+    model: 'memory_jar',
+    height: 0.3,
+    blurb: 'Voice notes, kept glowing like fireflies.',
+    colors: ['#f4a6b8', '#ffd56b', '#7fd6c8', '#b48cf0', '#8ecbff'],
+    placeholder: 'Voices I miss',
   },
   frame: {
     name: 'Photo frame',

@@ -5,6 +5,8 @@ interface Ask {
   title: string
   body?: string
   yes: string
+  /** Label for the other choice (default Cancel). */
+  no?: string
   danger?: boolean
   resolve: (ok: boolean) => void
 }
@@ -43,7 +45,7 @@ export function ConfirmDialog() {
         {ask.body && <p className="muted">{ask.body}</p>}
         <div className="modal-actions">
           <button className="ghost" onClick={() => close(false)}>
-            Cancel
+            {ask.no ?? 'Cancel'}
           </button>
           <button className={ask.danger ? 'danger-fill' : ''} autoFocus onClick={() => close(true)}>
             {ask.yes}

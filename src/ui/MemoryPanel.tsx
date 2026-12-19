@@ -1,5 +1,5 @@
 import { ImagePlus, Lock, Package, X } from 'lucide-react'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
 import { closeInspect } from '../inspect'
 import {
   BOX_STYLES,
@@ -35,6 +35,21 @@ function DeleteButton({ m, onClick }: { m: Memory; onClick: () => void }) {
 export function MemoryPanel() {
   const m = useStore((s) => (s.inspecting ? s.memories[s.inspecting] : null))
   if (!m) return null
+  const View = VIEWS[m.kind]
+  if (View) return <Suspense fallback={null}><View m={m} key={m.id} /></Suspense>
+  return <LegacyPanel m={m} />
+}
+
+/** Each kind of memory has its own way of being opened (see ui/memory). */
+const VIEWS: Partial<Record<Memory['kind'], ComponentType<{ m: Memory }>>> = {
+  box: lazy(() => import('./memory/BoxRummage')),
+  diary: lazy(() => import('./memory/DiaryBook')),
+  capsule: lazy(() => import('./memory/CapsuleRitual')),
+  frame: lazy(() => import('./memory/FrameStudio')),
+  jar: lazy(() => import('./memory/JarView')),
+}
+
+function LegacyPanel({ m }: { m: Memory }) {
   const info = KIND_INFO[m.kind]
   const Icon = KIND_ICON[m.kind]
   const kindName = m.kind === 'box' ? BOX_STYLES[m.style ?? 'gift'].name : info.name
@@ -225,7 +240,7 @@ function BoxView({ m }: { m: Memory }) {
     <>
       {!things.length && (
         <div className="empty">
-          <img src={mascot('magpie-peek')} alt="" />
+          <img src={mascot('mochi-peek')} alt="" />
           <p>Empty for now. Put the first thing in: a photo, a note or a keepsake.</p>
         </div>
       )}
@@ -282,7 +297,7 @@ function CapsuleView({ m }: { m: Memory }) {
   return (
     <>
       <div className="banner open">
-        <img src={mascot('magpie-cheer')} alt="" />
+        <img src={mascot('mochi-cheer')} alt="" />
         <p>
           <b>It's open!</b> Sealed on {formatDate(m.sealedAt!)} and kept safe until {formatDate(m.unlockAt!)}.
         </p>
@@ -351,7 +366,7 @@ function CapsuleLocked({ m, now }: { m: Memory; now: number }) {
   const left = splitDuration(m.unlockAt! - now)
   return (
     <div className="locked">
-      <img className="sleeper" src={mascot('magpie-sleep')} alt="" />
+      <img className="sleeper" src={mascot('mochi-sleep')} alt="" />
       <p className="locked-title">
         <Lock size={16} strokeWidth={2.5} aria-hidden /> Sealed until {formatDate(m.unlockAt!)}
       </p>

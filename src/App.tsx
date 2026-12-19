@@ -1,57 +1,107 @@
 import { useProgress } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
+import gsap from 'gsap'
 import { Map as MapIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { PCFShadowMap } from 'three'
 import { cam, EYE } from './cam'
+import { initCloud, useAccount } from './cloud'
 import { Experience } from './components/Experience'
-import { useStore } from './store'
+import { onWall } from './rooms'
+import { getLayout, useStore, type Saved } from './store'
+import { arrive } from './travel'
+import { AccountDialog } from './ui/Account'
+import { Coach, resetCoach } from './ui/Coach'
 import { ConfirmDialog, confirmDialog } from './ui/Confirm'
 import { CreateMemory } from './ui/CreateMemory'
 import { HousePlan } from './ui/HousePlan'
-import { mascot } from './ui/icons'
+import { Landing } from './ui/Landing'
 import { MemoryPanel } from './ui/MemoryPanel'
+import { Onboarding } from './ui/Onboarding'
+import { PetMenu } from './ui/PetMenu'
 
-function resetCamera() {
+/** Stand in the middle of the room, facing its window. */
+function faceWindow() {
+  const win = getLayout()?.window
+  const [wx, , wz] = win ? onWall(win, 0) : [0, 0, -1]
   cam.pos.set(0, EYE, 0)
-  cam.targetYaw = cam.yaw = 0
-  cam.targetPitch = cam.pitch = 0
+  cam.yaw = cam.targetYaw = Math.atan2(-wx, -wz)
+  cam.pitch = cam.targetPitch = -0.05
 }
 
+type Mode = 'landing' | 'onboarding' | 'house'
+
 export default function App() {
-  const [started, setStarted] = useState(false)
+  const [mode, setMode] = useState<Mode>('landing')
+  const [account, setAccount] = useState(false)
+  const before = useRef<Saved | null>(null) // the house as it was, in case onboarding is abandoned
   const { active, progress } = useProgress()
   const loading = active || progress < 100
   const roomName = useStore((s) => s.rooms[s.room]?.name ?? '')
+  const houseName = useStore((s) => s.profile?.houseName ?? 'Sample house')
   const phase = useStore((s) => s.phase)
   const plan = useStore((s) => s.plan)
   const heldTitle = useStore((s) => (s.held ? s.memories[s.held]?.title : null))
   const count = useStore((s) => Object.values(s.memories).filter((m) => m.room === s.room).length)
+  const user = useAccount((s) => s.user)
 
-  const reset = async () => {
-    const ok = await confirmDialog({
-      title: 'Go back to the demo house?',
-      body: 'The furnished demo house and its memories come back. Rooms and memories you made will be removed.',
-      yes: 'Reset',
-      danger: true,
-    })
-    if (!ok) return
-    useStore.getState().reset()
-    resetCamera()
-  }
+  useEffect(() => void initCloud(), [])
 
-  const buildOwn = async () => {
-    const ok = await confirmDialog({
-      title: 'Start your own house?',
-      body: 'You begin with one empty room and add the rest on the house plan. The demo house can be brought back any time with Reset.',
-      yes: 'Start building',
-    })
-    if (!ok) return
+  // once inside, fetch the keepsake box (it carries the physics engine) while nothing else is happening
+  useEffect(() => {
+    if (mode !== 'house') return
+    const id = setTimeout(() => void import('./ui/memory/BoxRummage'), 2500)
+    return () => clearTimeout(id)
+  }, [mode])
+
+  /** Fade to paper, change what's behind it, fade back in with the room's name. */
+  const cut = (change: () => void) =>
+    gsap
+      .timeline()
+      .to('#fade', { opacity: 1, duration: 0.45, ease: 'power1.in' })
+      .call(() => {
+        change()
+        faceWindow()
+        arrive()
+      })
+
+  const build = async () => {
     const st = useStore.getState()
-    st.newHouse('living')
-    resetCamera()
-    setStarted(true)
-    st.setPlan('edit')
+    if (st.profile) {
+      const ok = await confirmDialog({
+        title: 'Start a new house?',
+        body: `${st.profile.houseName} and everything in it will be replaced. This can't be undone.`,
+        yes: 'Start over',
+        danger: true,
+      })
+      if (!ok) return
+    }
+    before.current = { profile: st.profile, room: st.room, rooms: st.rooms, memories: st.memories, held: null }
+    setAccount(false)
+    setMode('onboarding')
   }
+
+  const abandon = () => {
+    if (before.current) useStore.getState().hydrate(before.current)
+    before.current = null
+    setMode('landing')
+  }
+
+  const movedIn = () => {
+    before.current = null
+    resetCoach()
+    cut(() => setMode('house'))
+  }
+
+  const sample = () => {
+    setAccount(false)
+    cut(() => {
+      useStore.getState().loadSample()
+      setMode('house')
+    })
+  }
+
+  const enter = () => cut(() => setMode('house'))
 
   const openPlan = () => {
     const st = useStore.getState()
@@ -59,7 +109,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!started) return
+    if (mode !== 'house') return
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return
@@ -67,75 +117,73 @@ export default function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [started])
+  }, [mode])
+
+  const inHouse = mode === 'house'
 
   return (
     <>
       <Canvas
         flat
-        shadows="soft"
+        shadows={{ type: PCFShadowMap }}
         dpr={[1, 1.75]}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         camera={{ fov: 62, near: 0.05, far: 40 }}
       >
-        <Experience />
+        <Experience live={inHouse} />
       </Canvas>
 
-      <header className="hud-top">
-        <span className="room-chip">
-          {roomName}
-          <small>{count === 1 ? '1 memory' : `${count} memories`}</small>
-        </span>
-        <div className="hud-actions">
-          <button className="ghost" onClick={openPlan} disabled={phase !== 'idle'} aria-keyshortcuts="M">
-            <MapIcon size={16} strokeWidth={2.25} aria-hidden /> House plan
-          </button>
-          <button className="ghost" onClick={reset}>
-            Reset
-          </button>
-        </div>
-      </header>
-
-      {phase !== 'inspecting' && plan === 'closed' && (
-        <footer className="hud-bottom">
-          {heldTitle ? (
-            <span className="held">
-              Carrying <b>{heldTitle}</b>. Click any glowing spot to put it down, here or in another room
+      {inHouse && (
+        <>
+          <header className="hud-top">
+            <span className="room-chip">
+              {roomName}
+              <small>{count === 1 ? '1 memory' : `${count} memories`}</small>
             </span>
-          ) : (
-            <span>Drag to look around · Click a memory to open it · Click a door, or open the house plan, to change rooms</span>
+            <div className="hud-actions">
+              <button className="ghost" onClick={openPlan} disabled={phase !== 'idle'} aria-keyshortcuts="M">
+                <MapIcon size={16} strokeWidth={2.25} aria-hidden /> House plan
+              </button>
+              <button className="ghost house-btn" onClick={() => setAccount(true)} aria-label={`${houseName}: your house and account`}>
+                <span className="house-initial" aria-hidden>
+                  {(user?.name ?? houseName).slice(0, 1).toUpperCase()}
+                </span>
+                <span className="house-name">{houseName}</span>
+              </button>
+            </div>
+          </header>
+
+          {phase !== 'inspecting' && plan === 'closed' && (
+            <footer className="hud-bottom">
+              {heldTitle ? (
+                <span className="held">
+                  Carrying <b>{heldTitle}</b>. Click any glowing spot to put it down, here or in another room
+                </span>
+              ) : (
+                <span>Drag to look around · Click a memory to open it · Click Mochi to play</span>
+              )}
+            </footer>
           )}
-        </footer>
+
+          <CreateMemory />
+          <MemoryPanel />
+          <HousePlan />
+          <PetMenu />
+          <Coach />
+        </>
       )}
 
-      <CreateMemory />
-      <MemoryPanel />
-      <HousePlan />
+      {mode === 'landing' && (
+        <Landing loading={loading} progress={progress} onBuild={build} onEnter={enter} onSample={sample} onSignIn={() => setAccount(true)} />
+      )}
+      {mode === 'onboarding' && <Onboarding loading={loading} progress={progress} onBack={abandon} onDone={movedIn} />}
+      {account && <AccountDialog onClose={() => setAccount(false)} onNewHouse={build} onSample={sample} />}
       <ConfirmDialog />
 
       <div className="bar top" />
       <div className="bar bottom" />
       <div id="fade" />
       <div id="roomTitle">{roomName}</div>
-
-      {!started && (
-        <div className="intro">
-          <img className="intro-mascot" src={mascot('magpie-wave')} alt="" />
-          <h1>Memory House</h1>
-          <p>
-            A memory palace you can walk through. Keep photos and keepsakes in boxes, write in your diary, and seal time
-            capsules that only open on the day you choose. Then design the house itself, room by room.
-          </p>
-          <div className="intro-actions">
-            <button onClick={() => setStarted(true)} disabled={loading}>
-              {loading ? `Unpacking boxes… ${Math.round(progress)}%` : 'Step inside'}
-            </button>
-            <button className="ghost" onClick={buildOwn} disabled={loading}>
-              Build my own house
-            </button>
-          </div>
-        </div>
-      )}
     </>
   )
 }
