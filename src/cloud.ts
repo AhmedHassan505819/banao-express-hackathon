@@ -13,6 +13,8 @@ import { confirmDialog } from './ui/Confirm'
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const cloudEnabled = !!(URL_ && KEY)
+/** Google sign-in needs its own OAuth app in Supabase; set VITE_SUPABASE_GOOGLE=on once it is switched on. */
+export const googleEnabled = cloudEnabled && import.meta.env.VITE_SUPABASE_GOOGLE === 'on'
 const BUCKET = 'memories'
 
 let client: Promise<SupabaseClient> | null = null

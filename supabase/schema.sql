@@ -9,6 +9,10 @@ create table if not exists public.houses (
 
 alter table public.houses enable row level security;
 
+-- only signed-in people reach the table through the API (row rules below narrow it to their own row)
+revoke all on public.houses from anon;
+grant select, insert, update on public.houses to authenticated;
+
 drop policy if exists "read own house" on public.houses;
 drop policy if exists "add own house" on public.houses;
 drop policy if exists "change own house" on public.houses;
