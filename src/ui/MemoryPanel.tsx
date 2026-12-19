@@ -1,9 +1,23 @@
+import { ImagePlus, Lock, Package, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { closeInspect } from '../inspect'
-import { formatDate, isLocked, isSealed, KIND_INFO, splitDuration, type Memory, type Thing } from '../memories'
+import {
+  BOX_STYLES,
+  formatDate,
+  isLocked,
+  isSealed,
+  KEEPSAKES,
+  keepsakeUrl,
+  KIND_INFO,
+  splitDuration,
+  type KeepsakeId,
+  type Memory,
+  type Thing,
+} from '../memories'
 import { deletePhoto, savePhoto, usePhotoUrl } from '../photos'
 import { useStore } from '../store'
 import { confirmDialog } from './Confirm'
+import { KIND_ICON, mascot } from './icons'
 import { useNow } from '../useNow'
 
 /** Hidden while a capsule is still locked; reappears by itself the moment it opens. */
@@ -22,6 +36,8 @@ export function MemoryPanel() {
   const m = useStore((s) => (s.inspecting ? s.memories[s.inspecting] : null))
   if (!m) return null
   const info = KIND_INFO[m.kind]
+  const Icon = KIND_ICON[m.kind]
+  const kindName = m.kind === 'box' ? BOX_STYLES[m.style ?? 'gift'].name : info.name
 
   const remove = async () => {
     const ok = await confirmDialog({ title: `Delete "${m.title}"?`, body: "Everything inside it goes too. This can't be undone.", yes: 'Delete', danger: true })
@@ -31,21 +47,22 @@ export function MemoryPanel() {
   return (
     <aside className="panel" style={{ '--mem': m.color } as CSSProperties} key={m.id} aria-label={m.title}>
       <header className="panel-head">
-        <span className="kind-tag">
-          {info.icon} {info.name}
-        </span>
+        <input
+          className="title-input"
+          value={m.title}
+          maxLength={60}
+          aria-label="Name"
+          onChange={(e) => useStore.getState().update(m.id, { title: e.target.value })}
+        />
         <button className="icon-btn" aria-label="Close" onClick={() => closeInspect()}>
-          ✕
+          <X size={16} strokeWidth={2.5} />
         </button>
       </header>
-
-      <input
-        className="title-input"
-        value={m.title}
-        maxLength={60}
-        aria-label="Name"
-        onChange={(e) => useStore.getState().update(m.id, { title: e.target.value })}
-      />
+      <p className="panel-meta">
+        <Icon size={15} strokeWidth={2} aria-hidden />
+        {kindName}
+        {m.kind !== 'frame' && <span>· {m.kind === 'diary' ? (m.things.length === 1 ? '1 entry' : `${m.things.length} entries`) : `${plural(m.things.length, 'thing')} inside`}</span>}
+      </p>
       <div className="swatches small">
         {info.colors.map((c) => (
           <button
@@ -91,21 +108,24 @@ function useObjectUrl(file: File | null) {
   return url
 }
 
-function Composer({ m, placeholder, label }: { m: Memory; placeholder: string; label: string }) {
+function Composer({ m, placeholder, label, keepsakes = false }: { m: Memory; placeholder: string; label: string; keepsakes?: boolean }) {
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [sticker, setSticker] = useState<KeepsakeId | null>(null)
+  const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
-  const preview = useObjectUrl(file)
-  const empty = !text.trim() && !file
+  const preview = useObjectUrl(file) ?? (sticker ? keepsakeUrl(sticker) : null)
+  const empty = !text.trim() && !file && !sticker
 
   const submit = async () => {
     if (empty) return
     setBusy(true)
     try {
       const photo = file ? await savePhoto(file) : undefined
-      useStore.getState().addThing(m.id, { text: text.trim(), photo })
+      useStore.getState().addThing(m.id, { text: text.trim(), photo, ...(sticker ? { sticker } : {}) })
       setText('')
       setFile(null)
+      setSticker(null)
     } catch {
       alert("Sorry, that photo couldn't be read. Try a JPG or PNG.")
     } finally {
@@ -115,20 +135,62 @@ function Composer({ m, placeholder, label }: { m: Memory; placeholder: string; l
 
   return (
     <div className="composer">
-      <textarea value={text} rows={3} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
+      <textarea className="handwritten" value={text} rows={3} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
       {preview && (
-        <div className="composer-preview">
-          <img src={preview} alt="" />
-          <button className="icon-btn small" aria-label="Remove photo" onClick={() => setFile(null)}>
-            ✕
+        <div className={`composer-preview ${sticker ? 'is-sticker' : ''}`}>
+          <img src={preview} alt={sticker ? KEEPSAKES[sticker] : ''} />
+          <button
+            className="icon-btn small"
+            aria-label={sticker ? 'Remove keepsake' : 'Remove photo'}
+            onClick={() => {
+              setFile(null)
+              setSticker(null)
+            }}
+          >
+            <X size={12} strokeWidth={3} />
           </button>
         </div>
       )}
+      {picking && (
+        <div className="keepsakes" role="listbox" aria-label="Keepsakes">
+          {(Object.keys(KEEPSAKES) as KeepsakeId[]).map((k) => (
+            <button
+              key={k}
+              role="option"
+              aria-selected={k === sticker}
+              title={KEEPSAKES[k]}
+              aria-label={KEEPSAKES[k]}
+              onClick={() => {
+                setSticker(k)
+                setFile(null)
+                setPicking(false)
+              }}
+            >
+              <img src={keepsakeUrl(k)} alt="" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      )}
       <div className="composer-row">
-        <label className="chip">
-          📷 {file ? 'Change photo' : 'Add a photo'}
-          <input type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </label>
+        <div className="chips">
+          <label className="chip">
+            <ImagePlus size={15} strokeWidth={2} aria-hidden /> {file ? 'Change photo' : 'Photo'}
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null)
+                setSticker(null)
+              }}
+            />
+          </label>
+          {keepsakes && (
+            <button className={`chip ${picking ? 'on' : ''}`} aria-expanded={picking} onClick={() => setPicking(!picking)}>
+              <Package size={15} strokeWidth={2} aria-hidden /> Keepsake
+            </button>
+          )}
+        </div>
         <button disabled={busy || empty} onClick={submit}>
           {busy ? 'Saving…' : label}
         </button>
@@ -139,13 +201,14 @@ function Composer({ m, placeholder, label }: { m: Memory; placeholder: string; l
 
 function ThingCard({ m, t, editable }: { m: Memory; t: Thing; editable: boolean }) {
   return (
-    <figure className="thing">
+    <figure className={`thing ${t.sticker ? 'keepsake' : ''}`}>
+      {t.sticker && <img className="sticker" src={keepsakeUrl(t.sticker)} alt={KEEPSAKES[t.sticker]} draggable={false} />}
       {t.photo && <Photo id={t.photo} />}
-      {t.text && <figcaption>{t.text}</figcaption>}
+      {t.text && <figcaption className="handwritten">{t.text}</figcaption>}
       <time>{formatDate(t.at)}</time>
       {editable && (
         <button className="icon-btn small thing-x" aria-label="Remove" onClick={() => useStore.getState().removeThing(m.id, t.id)}>
-          ✕
+          <X size={12} strokeWidth={3} />
         </button>
       )}
     </figure>
@@ -160,13 +223,18 @@ function BoxView({ m }: { m: Memory }) {
   const things = [...m.things].reverse()
   return (
     <>
-      <p className="muted">{things.length ? `${plural(things.length, 'thing')} inside` : 'Empty for now. Put the first thing in.'}</p>
+      {!things.length && (
+        <div className="empty">
+          <img src={mascot('magpie-peek')} alt="" />
+          <p>Empty for now. Put the first thing in: a photo, a note or a keepsake.</p>
+        </div>
+      )}
       <div className="things">
         {things.map((t) => (
           <ThingCard key={t.id} m={m} t={t} editable />
         ))}
       </div>
-      <Composer m={m} placeholder="A note, a ticket stub, a little story…" label="Keep it in the box" />
+      <Composer m={m} placeholder="A note, a ticket stub, a little story…" label="Keep it in the box" keepsakes />
     </>
   )
 }
@@ -185,7 +253,7 @@ function DiaryView({ m }: { m: Memory }) {
           <article key={t.id} className="entry">
             <h4>{formatDate(t.at)}</h4>
             {t.photo && <Photo id={t.photo} />}
-            <p>{t.text}</p>
+            <p className="handwritten">{t.text}</p>
             <button className="link danger" onClick={() => useStore.getState().removeThing(m.id, t.id)}>
               remove
             </button>
@@ -214,7 +282,10 @@ function CapsuleView({ m }: { m: Memory }) {
   return (
     <>
       <div className="banner open">
-        🔓 Opened! Sealed on {formatDate(m.sealedAt!)}, kept safe until {formatDate(m.unlockAt!)}.
+        <img src={mascot('magpie-cheer')} alt="" />
+        <p>
+          <b>It's open!</b> Sealed on {formatDate(m.sealedAt!)} and kept safe until {formatDate(m.unlockAt!)}.
+        </p>
       </div>
       <div className="things">
         {m.things.map((t) => (
@@ -234,19 +305,19 @@ function CapsuleDraft({ m }: { m: Memory }) {
 
   const seal = async () => {
     const when = new Date(unlockAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
-    const ok = await confirmDialog({ title: `Seal until ${when}?`, body: 'Once sealed, nobody can open or change it before then.', yes: '🔒 Seal it' })
+    const ok = await confirmDialog({ title: `Seal until ${when}?`, body: 'Once sealed, nobody can open or change it before then.', yes: 'Seal it' })
     if (ok) useStore.getState().seal(m.id, unlockAt)
   }
 
   return (
     <>
-      <p className="muted">Fill it with letters and photos, choose when it opens, then seal it shut.</p>
+      <p className="muted">Fill it with letters, photos and keepsakes, choose when it opens, then seal it shut.</p>
       <div className="things">
         {m.things.map((t) => (
           <ThingCard key={t.id} m={m} t={t} editable />
         ))}
       </div>
-      <Composer m={m} placeholder="Dear future me…" label="Put it in the capsule" />
+      <Composer m={m} placeholder="Dear future me…" label="Put it in the capsule" keepsakes />
 
       <h3 className="section">When should it open?</h3>
       <div className="chips">
@@ -269,7 +340,7 @@ function CapsuleDraft({ m }: { m: Memory }) {
         </label>
       </div>
       <button className="seal" disabled={!ready} onClick={seal}>
-        🔒 Seal the capsule
+        <Lock size={16} strokeWidth={2.5} aria-hidden /> Seal the capsule
       </button>
       {!m.things.length && <p className="muted small">Put at least one thing inside before sealing.</p>}
     </>
@@ -280,8 +351,10 @@ function CapsuleLocked({ m, now }: { m: Memory; now: number }) {
   const left = splitDuration(m.unlockAt! - now)
   return (
     <div className="locked">
-      <div className="lock-badge">🔒</div>
-      <p className="locked-title">Sealed until {formatDate(m.unlockAt!)}</p>
+      <img className="sleeper" src={mascot('magpie-sleep')} alt="" />
+      <p className="locked-title">
+        <Lock size={16} strokeWidth={2.5} aria-hidden /> Sealed until {formatDate(m.unlockAt!)}
+      </p>
       <div className="countdown">
         {(
           [
@@ -333,11 +406,11 @@ function FrameView({ m }: { m: Memory }) {
         {t?.photo ? <Photo id={t.photo} /> : <div className="img-empty">No photo yet</div>}
       </div>
       <label className="chip wide">
-        📷 {busy ? 'Saving…' : t?.photo ? 'Change photo' : 'Choose a photo'}
+        <ImagePlus size={15} strokeWidth={2} aria-hidden /> {busy ? 'Saving…' : t?.photo ? 'Change photo' : 'Choose a photo'}
         <input type="file" accept="image/*" hidden onChange={(e) => choose(e.target.files?.[0])} />
       </label>
       <textarea
-        className="caption"
+        className="caption handwritten"
         rows={2}
         placeholder="Write a caption…"
         value={t?.text ?? ''}

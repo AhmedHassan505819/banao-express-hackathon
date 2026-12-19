@@ -4,7 +4,7 @@ import { uid } from './memories'
 
 /**
  * Photos live in IndexedDB (localStorage is too small for images); the memory itself only
- * keeps the photo id. Ids starting with "demo:" are illustrations drawn on the fly.
+ * keeps the photo id. Ids starting with "demo:" are illustrations drawn on the fly; "asset:" ids are bundled photos.
  */
 
 export async function savePhoto(file: File): Promise<string> {
@@ -30,6 +30,7 @@ export async function photoUrl(id: string): Promise<string | null> {
   if (hit) return hit
   let url: string | null = null
   if (id.startsWith('demo:')) url = drawDemo(id.slice(5))
+  else if (id.startsWith('asset:')) url = `${import.meta.env.BASE_URL}keepsakes/${id.slice(6)}`
   else {
     const blob = await get<Blob>(id)
     if (blob) url = URL.createObjectURL(blob)

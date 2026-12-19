@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { CanvasTexture, MathUtils, Mesh, SRGBColorSpace, TextureLoader, type MeshStandardMaterial, type Object3D, type Texture } from 'three'
-import { isLocked, isSealed, KIND_INFO, type Memory } from '../memories'
+import { isLocked, isSealed, modelOf, type Memory } from '../memories'
 import { usePhotoUrl } from '../photos'
 import { useNow } from '../useNow'
 import { useModel } from './Model'
@@ -31,7 +31,7 @@ function placeholder() {
   g.fillStyle = '#efe9f7'
   g.fillRect(0, 0, c.width, c.height)
   g.fillStyle = '#b8aed0'
-  g.font = '600 26px ui-rounded, system-ui, sans-serif'
+  g.font = '600 26px Nunito, system-ui, sans-serif'
   g.textAlign = 'center'
   g.fillText('add a photo', c.width / 2, c.height / 2 + 8)
   emptyPhoto = new CanvasTexture(c)
@@ -42,7 +42,7 @@ function placeholder() {
 
 /** A memory's 3D object. `open` swings lids and covers open (a locked capsule stays shut). */
 export function ItemModel({ memory, open = false }: { memory: Memory; open?: boolean }) {
-  const root = useModel(KIND_INFO[memory.kind].model, memory.color)
+  const root = useModel(modelOf(memory), memory.color)
   const sealed = isSealed(memory)
   const now = useNow(1000, sealed)
   const locked = isLocked(memory, now)

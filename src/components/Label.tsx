@@ -1,13 +1,27 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import type { Vec3 } from '../rooms'
 import { INK } from './toon'
 
+const FONT = (px: number) => `600 ${px}px Fredoka, Nunito, ui-rounded, system-ui, sans-serif`
+
+// Canvas text can't wait for a web font by itself, so redraw once Fredoka has arrived.
+let fontReady = false
+const fontLoad = document.fonts.load(FONT(112)).then(() => (fontReady = true))
+function useFontReady() {
+  const [ready, setReady] = useState(fontReady)
+  useEffect(() => {
+    if (!ready) void fontLoad.then(() => setReady(true))
+  }, [ready])
+  return ready
+}
+
 /** A comic-style sign drawn onto a canvas and shown as a sprite (always faces the camera). */
 export function Label({ text, position, height = 0.3, hot = false }: { text: string; position: Vec3; height?: number; hot?: boolean }) {
+  const ready = useFontReady()
   const { texture, aspect } = useMemo(() => {
     const scale = 4
-    const font = `800 ${28 * scale}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`
+    const font = FONT(28 * scale)
     const c = document.createElement('canvas')
     const ctx = c.getContext('2d')!
     ctx.font = font
@@ -36,7 +50,7 @@ export function Label({ text, position, height = 0.3, hot = false }: { text: str
     t.colorSpace = SRGBColorSpace
     t.anisotropy = 4
     return { texture: t, aspect: c.width / c.height }
-  }, [text])
+  }, [text, ready])
 
   useEffect(() => () => texture.dispose(), [texture])
 

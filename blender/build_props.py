@@ -177,6 +177,69 @@ def export(name):
     return path
 
 
+def tube(name, pts, r, m, ink=0):
+    """A round wire through three.js points (string-light cords, rockers, stems)."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 3
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(pts) - 1)
+    for i, p in enumerate(pts):
+        sp.points[i].co = (*P(*p), 1)
+    o = bpy.data.objects.new(name, cu)
+    bpy.context.collection.objects.link(o)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.convert(target="MESH")
+    o = bpy.context.active_object
+    o.name = name
+    o.data.materials.append(m)
+    o["ink"] = ink
+    return o
+
+
+def prism(name, pts, y0, h, m, bevel=0.01, ink=None):
+    """Extrude a flat outline (three.js x/z points) upward from y0 by h."""
+    me = bpy.data.meshes.new(name)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    bm = bmesh.new()
+    vs = [bm.verts.new(P(x, y0, z)) for x, z in pts]
+    f = bm.faces.new(vs)
+    bmesh.ops.recalc_face_normals(bm, faces=[f])
+    if f.normal.z < 0:
+        f.normal_flip()
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    top = [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=top, vec=(0, 0, h))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    return _finish(o, name, m, bevel, 3, ink)
+
+
+def brass():
+    return mat("Brass", "#e0b25a")
+
+
+def heart_outline(width, n=64):
+    pts = []
+    for i in range(n):
+        t = i * 2 * math.pi / n
+        x = 16 * math.sin(t) ** 3
+        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((x, -y))
+    k = width / 32
+    zs = [p[1] for p in pts]
+    mid = (max(zs) + min(zs)) / 2
+    return [(x * k, (z - mid) * k) for x, z in pts]
+
+
 # ---------------------------------------------------------------- shared palette
 
 def wood():
@@ -442,6 +505,368 @@ def attic_boxes():
     return 0.012
 
 
+# ---------------------------------------------------------------- box styles (from the HoarderBox designs)
+
+def heart_box():
+    """Pink heart box with a little gold lock; the lid lifts on lid_pivot."""
+    acc, accl = mat("Accent", "#f4a6b8"), mat("AccentLight", "#ffc9d6")
+    out = heart_outline(0.46)
+    depth = max(z for _, z in out) - min(z for _, z in out)
+    prism("base", out, 0, 0.16, acc, bevel=0.012)
+    prism("lining", heart_outline(0.4), 0.16, 0.004, mat("Lining", "#fff3e6"), bevel=0, ink=0)
+    box("letter", (0.14, 0.008, 0.1), (-0.04, 0.168, 0.0), mat("Paper", "#fffdf7"), bevel=0.002, ry=0.3, ink=0.003)
+    cyl("seal", 0.018, 0.006, (-0.03, 0.175, 0.01), mat("Wax", "#c2364f"), bevel=0.002, ink=0)
+    front = max(z for _, z in out)
+    box("hasp", (0.05, 0.06, 0.012), (0, 0.12, front - 0.01), brass(), bevel=0.004, ink=0.004)
+    box("lock", (0.05, 0.045, 0.02), (0, 0.07, front + 0.004), brass(), bevel=0.006, ink=0.004)
+    torus("shackle", 0.016, 0.005, (0, 0.1, front + 0.004), brass(), rot=(radians(90), 0, 0), ink=0)
+    hinge = pivot("lid_pivot", (0, 0.16, -depth / 2 + 0.03))
+    lid = prism("lid", heart_outline(0.48), 0.16, 0.07, acc, bevel=0.02)
+    rim = prism("lid_rim", heart_outline(0.485), 0.16, 0.012, accl, bevel=0.004, ink=0)
+    attach(hinge, lid, rim)
+    return 0.01
+
+
+def shoebox():
+    """Kraft shoebox with a band of tape over the lid."""
+    kraft, tape = mat("Kraft", "#c9a27a"), mat("Tape", "#efe3c8")
+    W, D, H, T = 0.52, 0.34, 0.2, 0.014
+    box("bottom", (W, T, D), (0, T / 2, 0), kraft, bevel=0.004)
+    for s_ in (-1, 1):
+        box(f"wall_z{s_}", (W, H, T), (0, H / 2, s_ * (D / 2 - T / 2)), kraft, bevel=0.004)
+        box(f"wall_x{s_}", (T, H, D - 2 * T), (s_ * (W / 2 - T / 2), H / 2, 0), kraft, bevel=0.004)
+    box("tissue", (W - 0.05, 0.04, D - 0.05), (0, H - 0.05, 0), mat("Tissue", "#fff6fa"), bevel=0.02, ink=0)
+    for i, (x, ry) in enumerate([(-0.1, 0.25), (0.08, -0.18)]):
+        box(f"photo_{i}", (0.12, 0.006, 0.14), (x, H - 0.026, 0.01), mat("Paper", "#fffdf7"), bevel=0.002, ry=ry, ink=0.003)
+        box(f"pic_{i}", (0.1, 0.002, 0.1), (x, H - 0.022, 0.0), mat("Accent", "#f4a6b8"), bevel=0, ry=ry, ink=0)
+    hinge = pivot("lid_pivot", (0, H, -D / 2))
+    lid = box("lid", (W + 0.022, 0.05, D + 0.022), (0, H + 0.015, 0), kraft, bevel=0.006)
+    band = box("tape", (W + 0.026, 0.052, 0.07), (0, H + 0.015, 0.05), tape, bevel=0.002, ink=0)
+    attach(hinge, lid, band)
+    return 0.009
+
+
+def biscuit_tin():
+    """Round blue biscuit tin full of letters; the lid tips back on lid_pivot."""
+    acc, accl = mat("Accent", "#5d8fd8"), mat("AccentLight", "#9ec0ee")
+    tin = mat("TinInside", "#c9ced6")
+    R, H = 0.24, 0.15
+    cyl("body", R, H, (0, H / 2, 0), acc, verts=56, bevel=0.01)
+    cyl("inside", R - 0.014, 0.004, (0, H + 0.001, 0), tin, verts=56, bevel=0, ink=0)
+    torus("rim", R - 0.004, 0.006, (0, H, 0), tin, ink=0)
+    paper = mat("Paper", "#fffdf7")
+    for i in range(3):
+        box(f"letter_{i}", (0.2, 0.008, 0.13), (0.02 * i - 0.02, H + 0.006 + i * 0.009, 0.01 * i), paper,
+            bevel=0.002, ry=0.4 - i * 0.35, ink=0.003)
+    cyl("seal", 0.018, 0.006, (0.04, H + 0.03, 0.03), mat("Wax", "#c2364f"), bevel=0.002, ink=0)
+    hinge = pivot("lid_pivot", (0, H, -R))
+    lid = cyl("lid", R + 0.01, 0.05, (0, H + 0.02, 0), acc, verts=56, bevel=0.012)
+    ring = torus("lid_ring", R - 0.06, 0.008, (0, H + 0.047, 0), accl, ink=0)
+    disc = cyl("lid_disc", R - 0.1, 0.004, (0, H + 0.046, 0), accl, verts=48, bevel=0, ink=0)
+    attach(hinge, lid, ring, disc)
+    return 0.009
+
+
+def suitcase():
+    """Little vintage suitcase lying flat, with leather straps; opens on lid_pivot."""
+    acc, leather = mat("Accent", "#2f7f86"), mat("Leather", "#8a5234")
+    W, D, H = 0.6, 0.42, 0.12
+    box("base", (W, H, D), (0, H / 2, 0), acc, bevel=0.03)
+    box("lining", (W - 0.06, 0.004, D - 0.06), (0, H + 0.002, 0), mat("Lining", "#e9dccb"), bevel=0, ink=0)
+    box("ticket", (0.16, 0.006, 0.07), (0.1, H + 0.008, 0.05), mat("Ticket", "#f6d27a"), bevel=0.002, ry=-0.3, ink=0.003)
+    box("scarf", (0.3, 0.03, 0.16), (-0.1, H + 0.017, -0.04), mat("Scarf", "#f48fb1"), bevel=0.014, ry=0.2, ink=0.004)
+    for x in (-0.2, 0.2):
+        box(f"latch_{x}", (0.05, 0.035, 0.012), (x, H - 0.015, D / 2 + 0.004), brass(), bevel=0.004, ink=0.003)
+    hinge = pivot("lid_pivot", (0, H, -D / 2))
+    lid = box("lid", (W, 0.09, D), (0, H + 0.045, 0), acc, bevel=0.03)
+    parts = [lid]
+    for x in (-0.16, 0.16):
+        parts.append(box(f"strap_{x}", (0.05, 0.095, D + 0.012), (x, H + 0.045, 0), leather, bevel=0.006, ink=0.003))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            parts.append(box(f"corner_{sx}{sz}", (0.07, 0.095, 0.07), (sx * (W / 2 - 0.03), H + 0.045, sz * (D / 2 - 0.03)),
+                             leather, bevel=0.012, ink=0.003))
+    parts.append(tube("handle", [(-0.09, H + 0.05, D / 2), (-0.08, H + 0.05, D / 2 + 0.05), (0, H + 0.05, D / 2 + 0.065),
+                                 (0.08, H + 0.05, D / 2 + 0.05), (0.09, H + 0.05, D / 2)], 0.014, leather, ink=0.003))
+    attach(hinge, *parts)
+    return 0.01
+
+
+# ---------------------------------------------------------------- more furniture
+
+def nightstand():
+    w, accl = wood(), mat("AccentLight", "#ffd0e0")
+    W, D = 0.5, 0.42
+    box("body", (W, 0.465, D), (0, 0.2925, D / 2), w, bevel=0.012)
+    box("top", (W + 0.04, 0.035, D + 0.03), (0, 0.5425, D / 2 + 0.01), w, bevel=0.012)
+    for y in (0.42, 0.2):
+        box(f"drawer_{y}", (W - 0.08, 0.17, 0.02), (0, y, D + 0.005), accl, bevel=0.01)
+        sphere(f"knob_{y}", 0.02, (0, y, D + 0.03), brass(), ink=0)
+    for x in (-1, 1):
+        for z in (0.06, D - 0.06):
+            cyl("leg", 0.022, 0.06, (x * (W / 2 - 0.05), 0.03, z), wood_dark(), bevel=0.005)
+    return 0.01
+
+
+def desk():
+    w, accl = wood(), mat("AccentLight", "#ffd0e0")
+    W, H, D = 1.3, 0.76, 0.62
+    box("top", (W, 0.045, D), (0, H - 0.0225, D / 2), w, bevel=0.012)
+    box("pedestal", (0.42, H - 0.045, D - 0.04), (W / 2 - 0.23, (H - 0.045) / 2, D / 2), w, bevel=0.01)
+    for y in (0.58, 0.36, 0.14):
+        box(f"drawer_{y}", (0.36, 0.18, 0.02), (W / 2 - 0.23, y, D - 0.01), accl, bevel=0.008)
+        sphere(f"knob_{y}", 0.018, (W / 2 - 0.23, y, D + 0.012), brass(), ink=0)
+    for z in (0.06, D - 0.06):
+        box(f"leg_{z}", (0.05, H - 0.045, 0.05), (-W / 2 + 0.05, (H - 0.045) / 2, z), w, bevel=0.008)
+    box("modesty", (W - 0.5, 0.3, 0.02), (-0.2, 0.55, 0.04), wood_dark(), bevel=0.004)
+    return 0.01
+
+
+def chair():
+    w, acc = wood(), mat("Accent", "#f48fb1")
+    for x in (-0.19, 0.19):
+        for z in (0.05, 0.41):
+            cyl("leg", 0.02, 0.44, (x, 0.22, z), w, verts=16, bevel=0.004)
+        box(f"post_{x}", (0.035, 0.52, 0.035), (x, 0.7, 0.03), w, bevel=0.008)
+    box("seat", (0.46, 0.045, 0.44), (0, 0.46, 0.23), w, bevel=0.012)
+    box("cushion", (0.4, 0.05, 0.38), (0, 0.5, 0.25), acc, bevel=0.02)
+    for y in (0.72, 0.9):
+        box(f"slat_{y}", (0.38, 0.07, 0.025), (0, y, 0.03), w, bevel=0.008)
+    return 0.01
+
+
+def armchair():
+    acc, accl = mat("Accent", "#7fcf8e"), mat("AccentLight", "#bfe8c6")
+    W, D = 0.95, 0.9
+    box("base", (W, 0.28, D - 0.08), (0, 0.27, 0.46), acc, bevel=0.06)
+    box("back", (W, 0.62, 0.22), (0, 0.68, 0.13), acc, bevel=0.08)
+    for s_ in (-1, 1):
+        box(f"arm_{s_}", (0.18, 0.5, 0.86), (s_ * (W / 2 - 0.09), 0.43, 0.46), acc, bevel=0.07)
+    box("seat", (W - 0.36, 0.13, 0.62), (0, 0.47, 0.55), accl, bevel=0.05)
+    box("back_cushion", (W - 0.38, 0.36, 0.12), (0, 0.76, 0.3), accl, bevel=0.05)
+    box("throw", (0.36, 0.02, 0.5), (0.2, 0.545, 0.55), mat("Throw", "#fff0c9"), bevel=0.01, ry=0.2, ink=0.004)
+    for x in (-0.38, 0.38):
+        for z in (0.12, 0.8):
+            cyl("leg", 0.032, 0.13, (x, 0.065, z), wood_dark(), r2=0.024, bevel=0.006)
+    return 0.013
+
+
+def coffee_table():
+    """Free-standing: centred on the origin."""
+    w = wood()
+    box("top", (1.1, 0.05, 0.6), (0, 0.4, 0), w, bevel=0.02)
+    box("shelf", (1.0, 0.03, 0.5), (0, 0.12, 0), wood_dark(), bevel=0.01)
+    for x in (-0.48, 0.48):
+        for z in (-0.24, 0.24):
+            cyl("leg", 0.03, 0.38, (x, 0.19, z), w, verts=16, bevel=0.006)
+    books = [mat(f"Book{i}", c) for i, c in enumerate(BOOK_COLORS)]
+    for i, (x, h, ry) in enumerate([(-0.2, 0.05, 0.1), (-0.18, 0.04, -0.15)]):
+        box(f"shelf_book_{i}", (0.32, h, 0.24), (x, 0.135 + h / 2 + i * 0.05, 0), books[i + 2], bevel=0.008, ry=ry, ink=0.004)
+    cyl("vase", 0.05, 0.14, (-0.38, 0.495, -0.12), mat("Accent", "#7fcf8e"), r2=0.035, bevel=0.008)
+    for i in range(3):
+        a = i * 2.1
+        tube(f"stem_{i}", [(-0.38, 0.55, -0.12), (-0.38 + 0.03 * math.cos(a), 0.66, -0.12 + 0.03 * math.sin(a))], 0.004,
+             mat("Leaf", "#6cc57c"))
+        sphere(f"bloom_{i}", 0.026, (-0.38 + 0.03 * math.cos(a), 0.67, -0.12 + 0.03 * math.sin(a)), mat("Bloom", "#ffd56b"), ink=0.003)
+    return 0.01
+
+
+def wardrobe():
+    w, accl, acc = wood(), mat("AccentLight", "#ffd0e0"), mat("Accent", "#f48fb1")
+    W, D = 1.2, 0.6
+    box("body", (W, 1.85, D), (0, 1.025, D / 2), w, bevel=0.015)
+    box("crown", (W + 0.08, 0.06, D + 0.05), (0, 1.98, D / 2 + 0.01), w, bevel=0.015)
+    box("plinth", (W - 0.04, 0.1, D - 0.04), (0, 0.05, D / 2), wood_dark(), bevel=0.01)
+    for s_ in (-1, 1):
+        x = s_ * W / 4
+        box(f"door_{s_}", (W / 2 - 0.04, 1.72, 0.02), (x, 1.03, D + 0.01), accl, bevel=0.01)
+        for y in (1.45, 0.62):
+            box(f"inset_{s_}_{y}", (W / 2 - 0.18, 0.62, 0.012), (x, y, D + 0.024), acc, bevel=0.012, ink=0.004)
+        sphere(f"knob_{s_}", 0.024, (s_ * 0.06, 1.05, D + 0.04), brass(), ink=0)
+    return 0.012
+
+
+def dresser():
+    w, accl = wood(), mat("AccentLight", "#ffd0e0")
+    W, D = 1.1, 0.5
+    box("body", (W, 0.84, D), (0, 0.5, D / 2), w, bevel=0.012)
+    box("top", (W + 0.04, 0.04, D + 0.03), (0, 0.9, D / 2 + 0.01), w, bevel=0.012)
+    for x in (-0.5, 0.5):
+        for z in (0.06, D - 0.06):
+            cyl("leg", 0.03, 0.08, (x, 0.04, z), wood_dark(), r2=0.022, bevel=0.005)
+    for y in (0.74, 0.5, 0.26):
+        box(f"drawer_{y}", (W - 0.1, 0.2, 0.02), (0, y, D + 0.005), accl, bevel=0.01)
+        for x in (-0.25, 0.25):
+            sphere(f"knob_{y}_{x}", 0.02, (x, y, D + 0.03), brass(), ink=0)
+    # a little framed photo and a candle on the left; the right side is kept clear for a memory
+    box("frame", (0.17, 0.21, 0.025), (-0.38, 1.025, D / 2 - 0.08), mat("Accent", "#f48fb1"), bevel=0.008,
+        rot=(radians(-8), 0, radians(12)))
+    cyl("candle", 0.035, 0.11, (-0.18, 0.975, D / 2 - 0.02), mat("Wax", "#fff6e8"), bevel=0.006)
+    sphere("flame", 0.014, (-0.18, 1.045, D / 2 - 0.02), mat("Glow", "#ffcf7a"), scale=(1, 1, 1.6), ink=0)
+    return 0.01
+
+
+def wall_frames():
+    """Gallery wall of three little paintings; back at z = 0, bottom at y = 0."""
+    frames = [((0.62, 0.46), (0, 0.42), "#fffaf5", ("#8ecbff", "#7fcf8e", "#ffd56b")),
+              ((0.3, 0.4), (-0.56, 0.52), "#d79b6c", ("#ffe4ec", "#f48fb1", "#fffaf5")),
+              ((0.34, 0.3), (0.58, 0.3), "#3a2a4a", ("#fff0c9", "#ff9e7a", "#b48cf0"))]
+    for i, ((w_, h_), (x, y), fc, (sky, land, sun)) in enumerate(frames):
+        box(f"frame_{i}", (w_, h_, 0.035), (x, y + h_ / 2, 0.0175), mat(f"Frame{i}", fc), bevel=0.008)
+        box(f"mat_{i}", (w_ - 0.06, h_ - 0.06, 0.004), (x, y + h_ / 2, 0.037), mat(f"Sky{i}", sky), bevel=0, ink=0)
+        box(f"hill_{i}", (w_ - 0.06, (h_ - 0.06) * 0.35, 0.004), (x, y + 0.03 + (h_ - 0.06) * 0.175, 0.039),
+            mat(f"Land{i}", land), bevel=0, ink=0)
+        cyl(f"sun_{i}", min(w_, h_) * 0.11, 0.004, (x + w_ * 0.18, y + h_ * 0.66, 0.04), mat(f"Sun{i}", sun),
+            rot=(radians(90), 0, 0), bevel=0, ink=0)
+    return 0.008
+
+
+def wall_clock():
+    """Round clock centred on its origin; back at z = 0."""
+    cyl("case", 0.25, 0.05, (0, 0, 0.025), mat("Accent", "#f48fb1"), verts=48, rot=(radians(90), 0, 0), bevel=0.015)
+    cyl("face", 0.215, 0.006, (0, 0, 0.052), mat("Paper", "#fffdf7"), verts=48, rot=(radians(90), 0, 0), bevel=0, ink=0)
+    ink_m = mat("Hands", "#3a2a4a")
+    for i in range(12):
+        a = i * math.pi / 6
+        L = 0.035 if i % 3 == 0 else 0.018
+        box(f"tick_{i}", (0.01, L, 0.004), (0.18 * math.sin(a), 0.18 * math.cos(a), 0.057), ink_m, bevel=0,
+            rot=(0, -a, 0) if False else (0, 0, 0), ink=0)
+    box("hour", (0.014, 0.1, 0.006), (0.035, 0.035, 0.06), ink_m, bevel=0, rot=(0, radians(-45), 0), ink=0)
+    box("minute", (0.01, 0.15, 0.006), (-0.0, 0.07, 0.062), ink_m, bevel=0, ink=0)
+    cyl("pin", 0.014, 0.012, (0, 0, 0.064), brass(), rot=(radians(90), 0, 0), bevel=0, ink=0)
+    return 0.008
+
+
+def wall_shelf():
+    """Floating shelf; its top is at y = 0.02, back at z = 0. Right end kept free for a memory."""
+    box("board", (1.0, 0.04, 0.24), (0, 0, 0.12), wood(), bevel=0.008)
+    for x in (-0.38, 0.38):
+        box(f"bracket_{x}", (0.03, 0.12, 0.16), (x, -0.08, 0.08), wood_dark(), bevel=0.006)
+    cyl("pot", 0.06, 0.09, (-0.38, 0.065, 0.12), mat("Pot", "#e58e65"), r2=0.07, bevel=0.006)
+    leaf = mat("Leaf", "#6cc57c")
+    for i in range(6):
+        a = i * math.pi / 3
+        sphere(f"succ_{i}", 0.04, (-0.38 + 0.03 * math.cos(a), 0.13, 0.12 + 0.03 * math.sin(a)), leaf,
+               scale=(0.6, 0.6, 1.2), rot=(math.cos(a) * 0.6, 0, a), ink=0.003)
+    books = [mat(f"Book{i}", c) for i, c in enumerate(BOOK_COLORS)]
+    x = -0.24
+    for i in range(4):
+        bw, bh = 0.045 + 0.01 * (i % 2), 0.19 + 0.03 * ((i * 7) % 3)
+        box(f"book_{i}", (bw, bh, 0.16), (x + bw / 2, 0.02 + bh / 2, 0.12), books[(i * 3) % len(books)], bevel=0.006, ink=0.004)
+        x += bw + 0.004
+    box("lean", (0.045, 0.2, 0.16), (x + 0.05, 0.11, 0.12), books[5], bevel=0.006, rot=(0, radians(-20), 0), ink=0.004)
+    return 0.008
+
+
+def string_lights():
+    """Fairy-light garland; anchors at y = 0, 3 m wide, back at z = 0."""
+    cord = mat("Cord", "#3a2a4a")
+    pts = []
+    n = 60
+    for i in range(n + 1):
+        t = i / n
+        x = -1.5 + 3 * t
+        span = (t * 2) % 1
+        pts.append((x, -0.32 * math.sin(math.pi * span), 0.06))
+    tube("cord", pts, 0.006, cord)
+    bulbs = [mat("Glow", "#fff2c2"), mat("Glow", "#fff2c2")]
+    for i in range(1, 20):
+        t = i / 20
+        x = -1.5 + 3 * t
+        y = -0.32 * math.sin(math.pi * ((t * 2) % 1))
+        cyl(f"cap_{i}", 0.012, 0.025, (x, y - 0.02, 0.06), mat("Cap", "#5b4a6b"), bevel=0, ink=0)
+        sphere(f"bulb_{i}", 0.026, (x, y - 0.05, 0.06), bulbs[0], scale=(1, 1, 1.3), ink=0)
+    return 0.0
+
+
+def trunk():
+    acc, leather = mat("Accent", "#8e7cc3"), mat("Leather", "#5b4a6b")
+    W, D = 0.9, 0.5
+    box("body", (W, 0.36, D), (0, 0.18, D / 2), acc, bevel=0.02)
+    box("lid", (W + 0.02, 0.14, D + 0.02), (0, 0.43, D / 2), acc, bevel=0.06)
+    for x in (-0.28, 0.28):
+        box(f"strap_{x}", (0.06, 0.505, D + 0.025), (x, 0.252, D / 2), leather, bevel=0.01, ink=0.004)
+    for sx in (-1, 1):
+        for y in (0.04, 0.46):
+            box(f"corner_{sx}_{y}", (0.07, 0.08, D + 0.03), (sx * (W / 2 - 0.02), y, D / 2), brass(), bevel=0.01, ink=0.004)
+    box("latch", (0.08, 0.08, 0.02), (0, 0.35, D + 0.015), brass(), bevel=0.008, ink=0.004)
+    return 0.012
+
+
+def rocking_chair():
+    w = wood()
+    for x in (-0.24, 0.24):
+        tube(f"rocker_{x}", [(x, 0.04 + 0.6 * (z - 0.4) ** 2, z) for z in [i * 0.05 - 0.1 for i in range(21)]], 0.022, wood_dark(),
+             ink=0.008)
+        for z in (0.2, 0.62):
+            cyl(f"leg_{x}_{z}", 0.022, 0.4, (x, 0.24, z), w, verts=16, bevel=0.004)
+        box(f"post_{x}", (0.04, 0.85, 0.04), (x, 0.82, 0.16), w, bevel=0.008)
+        box(f"arm_{x}", (0.05, 0.04, 0.48), (x * 1.04, 0.68, 0.38), w, bevel=0.01)
+        cyl(f"armpost_{x}", 0.018, 0.22, (x * 1.04, 0.56, 0.58), w, verts=12, bevel=0.003)
+    box("seat", (0.52, 0.05, 0.48), (0, 0.44, 0.4), w, bevel=0.012)
+    box("cushion", (0.46, 0.06, 0.42), (0, 0.49, 0.41), mat("Accent", "#ffb54d"), bevel=0.025)
+    for y in (0.75, 0.95, 1.15):
+        box(f"slat_{y}", (0.46, 0.06, 0.025), (0, y, 0.16), w, bevel=0.008)
+    return 0.01
+
+
+def floor_cushions():
+    acc, accl = mat("Accent", "#f48fb1"), mat("AccentLight", "#ffd0e0")
+    for i, (x, z, m) in enumerate([(-0.25, 0, acc), (0.36, 0.26, accl)]):
+        cyl(f"cushion_{i}", 0.32, 0.15, (x, 0.075, z), m, verts=40, bevel=0.06)
+        sphere(f"button_{i}", 0.02, (x, 0.152, z), mat("Button", "#fffaf5"), ink=0)
+    return 0.012
+
+
+def plant_tall():
+    cyl("pot", 0.2, 0.46, (0, 0.23, 0), mat("PotWhite", "#f3ece4"), r2=0.25, bevel=0.012)
+    cyl("band", 0.255, 0.06, (0, 0.41, 0), mat("Accent", "#7fcf8e"), bevel=0.01, ink=0.004)
+    cyl("soil", 0.23, 0.02, (0, 0.455, 0), mat("Soil", "#6b4a3a"), bevel=0, ink=0)
+    leaves = [mat("Leaf", "#6cc57c"), mat("LeafDark", "#4fa862")]
+    stem = mat("Stem", "#4f8a55")
+    for i in range(9):
+        a = i * 2.39996
+        r = 0.12 + 0.2 * random.random()
+        top = 0.85 + 0.6 * random.random()
+        tip = (r * math.cos(a), top, r * math.sin(a))
+        tube(f"stem_{i}", [(0, 0.45, 0), (tip[0] * 0.4, (0.45 + top) / 2, tip[2] * 0.4), tip], 0.008, stem)
+        sphere(f"leaf_{i}", 1, None, leaves[i % 2], scale=(0.15, 0.02, 0.21),
+               rot=(0.9 + 0.3 * random.random(), 0, a + math.pi / 2), loc_b=P(*tip), ink=0.004)
+    return 0.008
+
+
+def books_stack():
+    books = [mat(f"Book{i}", c) for i, c in enumerate(BOOK_COLORS)]
+    y = 0
+    for i in range(4):
+        h = 0.045 + 0.015 * (i % 2)
+        box(f"book_{i}", (0.3 - i * 0.03, h, 0.22 - i * 0.015), (0, y + h / 2, 0), books[(i * 5 + 1) % len(books)],
+            bevel=0.008, ry=random.uniform(-0.3, 0.3), ink=0.004)
+        y += h
+    return 0.008
+
+
+def globe():
+    cyl("base", 0.08, 0.025, (0, 0.0125, 0), wood_dark(), bevel=0.006)
+    cyl("stem", 0.012, 0.06, (0, 0.05, 0), brass(), bevel=0)
+    sphere("earth", 0.12, (0, 0.2, 0), mat("Ocean", "#8ecbff"))
+    land = mat("Land", "#9be08f")
+    for i, (a, b) in enumerate([(0.4, 0.5), (2.0, -0.2), (3.6, 0.3), (5.0, -0.5), (1.2, -0.6)]):
+        x, y, z = math.cos(a) * math.cos(b), math.sin(b), math.sin(a) * math.cos(b)
+        sphere(f"land_{i}", 0.05, (x * 0.098, 0.2 + y * 0.098, z * 0.098), land, ink=0)
+    torus("meridian", 0.135, 0.006, (0, 0.2, 0), brass(), rot=(radians(90), radians(23), 0), ink=0)
+    return 0.006
+
+
+def desk_lamp():
+    metal = mat("Metal", "#5b4a6b")
+    cyl("base", 0.08, 0.025, (0, 0.0125, 0), metal, bevel=0.006)
+    cyl("pole", 0.011, 0.3, (0, 0.17, 0), metal, verts=12, bevel=0)
+    cyl("shade", 0.1, 0.12, (0, 0.36, 0), mat("Accent", "#f48fb1"), r2=0.045, bevel=0.006)
+    sphere("bulb", 0.035, (0, 0.32, 0), mat("Glow", "#fff7d6"), ink=0)
+    return 0.007
+
+
 ASSETS = {
     "photo_frame": photo_frame,
     "diary": diary,
@@ -454,6 +879,28 @@ ASSETS = {
     "plant": plant,
     "floor_lamp": floor_lamp,
     "attic_boxes": attic_boxes,
+    "heart_box": heart_box,
+    "shoebox": shoebox,
+    "biscuit_tin": biscuit_tin,
+    "suitcase": suitcase,
+    "nightstand": nightstand,
+    "desk": desk,
+    "chair": chair,
+    "armchair": armchair,
+    "coffee_table": coffee_table,
+    "wardrobe": wardrobe,
+    "dresser": dresser,
+    "wall_frames": wall_frames,
+    "wall_clock": wall_clock,
+    "wall_shelf": wall_shelf,
+    "string_lights": string_lights,
+    "trunk": trunk,
+    "rocking_chair": rocking_chair,
+    "floor_cushions": floor_cushions,
+    "plant_tall": plant_tall,
+    "books_stack": books_stack,
+    "globe": globe,
+    "desk_lamp": desk_lamp,
 }
 
 for name, build in ASSETS.items():

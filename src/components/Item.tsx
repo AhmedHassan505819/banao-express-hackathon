@@ -3,7 +3,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useRef, useState } from 'react'
 import { MathUtils, type Group } from 'three'
 import { inspect } from '../inspect'
-import { KIND_INFO, type Memory } from '../memories'
+import { heightOf, type Memory } from '../memories'
 import type { SlotDef } from '../rooms'
 import { useStore } from '../store'
 import { ItemModel } from './ItemModel'
@@ -53,7 +53,7 @@ export function Item({ memory, slot }: { memory: Memory; slot: SlotDef }) {
         <ItemModel memory={memory} open={open} />
       </group>
       {hovered && idle && (
-        <Label text={memory.title} position={[0, KIND_INFO[memory.kind].height + 0.22, 0]} height={0.2 / scale} />
+        <Label text={memory.title} position={[0, heightOf(memory) + 0.22, 0]} height={0.2 / scale} />
       )}
     </group>
   )

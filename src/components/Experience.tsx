@@ -3,8 +3,8 @@ import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three
 import { ToneMappingMode } from 'postprocessing'
 import { Suspense, useMemo } from 'react'
 import { Vector3 } from 'three'
-import { ROOMS, WALLS } from '../rooms'
-import { useStore } from '../store'
+import { WALLS } from '../rooms'
+import { useLayout, useStore } from '../store'
 import { CameraRig } from './CameraRig'
 import { Door } from './Door'
 import { Item } from './Item'
@@ -14,16 +14,37 @@ import { Slot } from './Slot'
 
 const UP = new Vector3(0, 1, 0)
 
+/** Decor that gives off light: height of the bulb, how far out from the wall, and the light itself. */
+const LAMPS = {
+  floor_lamp: { y: 1.42, out: 0, color: '#ffc98a', intensity: 2.4, distance: 5 },
+  string_lights: { y: -0.3, out: 0.35, color: '#ffd9a0', intensity: 1.4, distance: 4.5 },
+  desk_lamp: { y: 0.3, out: 0, color: '#ffc98a', intensity: 0.7, distance: 2.2 },
+}
+
 export function Experience() {
   const room = useStore((s) => s.room)
   const memories = useStore((s) => s.memories)
-  const def = ROOMS[room]
+  const layout = useLayout()
+  const win = layout?.window ?? "north"
 
   // the sun comes in through this room's window
-  const sunPos = useMemo(
-    () => SUN_LOCAL.clone().applyAxisAngle(UP, WALLS[def.window].rot).multiplyScalar(-9).toArray(),
-    [def.window],
-  )
+  const sunPos = useMemo(() => SUN_LOCAL.clone().applyAxisAngle(UP, WALLS[win].rot).multiplyScalar(-9).toArray(), [win])
+
+  // warm light from lamps and fairy lights (at most three, to keep it fast)
+  const lamps = useMemo(() => {
+    if (!layout) return []
+    return layout.decor
+      .filter((d) => d.model in LAMPS)
+      .slice(0, 3)
+      .map((d) => {
+        const l = LAMPS[d.model as keyof typeof LAMPS]
+        const r = d.rot ?? 0
+        return { ...l, pos: [d.pos[0] + Math.sin(r) * l.out, d.pos[1] + l.y, d.pos[2] + Math.cos(r) * l.out] as [number, number, number] }
+      })
+  }, [layout])
+
+  if (!layout) return null
+  const def = layout.palette
 
   return (
     <>
@@ -46,14 +67,12 @@ export function Experience() {
         shadow-camera-near={1}
         shadow-camera-far={20}
       />
-      {def.decor
-        .filter((d) => d.model === 'floor_lamp')
-        .map((d, i) => (
-          <pointLight key={`${room}-lamp-${i}`} position={[d.pos[0], 1.42, d.pos[2]]} color="#ffc98a" intensity={2.4} distance={5} decay={2} />
-        ))}
+      {lamps.map((l, i) => (
+        <pointLight key={`${room}-lamp-${i}`} position={l.pos} color={l.color} intensity={l.intensity} distance={l.distance} decay={2} />
+      ))}
 
       {/* soft studio reflections for the gold, glass and glossy paint */}
-      <Environment key={room} resolution={128} frames={1}>
+      <Environment key={`${room}-${layout.room.palette}`} resolution={128} frames={1}>
         <Lightformer form="rect" intensity={1.3} color="#fff4e6" position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[8, 8, 1]} />
         <Lightformer form="rect" intensity={0.7} color={def.wall} position={[0, 1.8, -6]} scale={[10, 4, 1]} />
         <Lightformer form="rect" intensity={0.7} color={def.wall} position={[0, 1.8, 6]} rotation-y={Math.PI} scale={[10, 4, 1]} />
@@ -63,21 +82,21 @@ export function Experience() {
 
       <Suspense fallback={null}>
         <CameraRig />
-        <RoomShell def={def} />
+        <RoomShell layout={layout} />
 
-        {def.decor.map((d, i) => (
+        {layout.decor.map((d, i) => (
           <Model key={`${room}-decor-${i}`} name={d.model} accent={def.accent} position={d.pos} rotation={[0, d.rot ?? 0, 0]} />
         ))}
-        {def.doors.map((d) => (
-          <Door key={`${room}-${d.to}`} door={d} color={def.accent} />
+        {layout.doors.map((d) => (
+          <Door key={`${room}-${d.wall}-${d.to}`} door={d} color={def.accent} />
         ))}
-        {def.slots.map((slot, i) => (
+        {layout.slots.map((slot, i) => (
           <Slot key={`${room}-${i}`} room={room} index={i} slot={slot} color={def.accent} />
         ))}
         {Object.values(memories)
-          .filter((m) => m.room === room && def.slots[m.slot])
+          .filter((m) => m.room === room && layout.slots[m.slot])
           .map((m) => (
-            <Item key={`${room}-${m.id}`} memory={m} slot={def.slots[m.slot]} />
+            <Item key={`${room}-${m.id}`} memory={m} slot={layout.slots[m.slot]} />
           ))}
       </Suspense>
 

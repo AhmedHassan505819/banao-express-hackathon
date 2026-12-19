@@ -7,6 +7,10 @@ import { INK } from './toon'
 export const MODELS = [
   'diary',
   'keepsake_box',
+  'heart_box',
+  'shoebox',
+  'biscuit_tin',
+  'suitcase',
   'time_capsule',
   'photo_frame',
   'side_table',
@@ -14,8 +18,26 @@ export const MODELS = [
   'sofa',
   'bookshelf',
   'plant',
+  'plant_tall',
   'floor_lamp',
   'attic_boxes',
+  'nightstand',
+  'desk',
+  'chair',
+  'armchair',
+  'coffee_table',
+  'wardrobe',
+  'dresser',
+  'wall_frames',
+  'wall_clock',
+  'wall_shelf',
+  'string_lights',
+  'trunk',
+  'rocking_chair',
+  'floor_cushions',
+  'books_stack',
+  'globe',
+  'desk_lamp',
 ] as const
 export type ModelName = (typeof MODELS)[number]
 
@@ -27,11 +49,12 @@ const inkMaterial = new MeshBasicMaterial({ color: INK, side: FrontSide })
 
 /** How each Blender material name should feel under light. */
 function surface(name: string) {
-  if (/^(Gold|Steel|Metal)/.test(name)) return { metalness: 0.75, roughness: 0.28 }
+  if (/^(Gold|Steel|Metal|Brass|TinInside)/.test(name)) return { metalness: 0.75, roughness: 0.28 }
+  if (/^(Hands|Cord|Cap)/.test(name)) return { metalness: 0.2, roughness: 0.5 }
   if (/^(Glass|Window)/.test(name)) return { metalness: 0, roughness: 0.08 }
   if (/^(Wood|Backing|Stand)/.test(name)) return { metalness: 0, roughness: 0.55 }
-  if (/^(Paper|Pages|Envelope|Matboard|Lining|Cardboard|Tape)/.test(name)) return { metalness: 0, roughness: 0.9 }
-  if (/^(Book|Pot|Marble|Wax|Keyhole)/.test(name)) return { metalness: 0, roughness: 0.45 }
+  if (/^(Paper|Pages|Envelope|Matboard|Lining|Cardboard|Tape|Kraft|Tissue|Ticket)/.test(name)) return { metalness: 0, roughness: 0.9 }
+  if (/^(Book|Pot|Marble|Wax|Keyhole|Ocean|Frame|Leather)/.test(name)) return { metalness: 0, roughness: 0.45 }
   return { metalness: 0, roughness: 0.78 } // fabric, paint, plants
 }
 
@@ -71,7 +94,8 @@ export function useModel(name: ModelName, accent?: string): Group {
         o.raycast = () => {} // outlines should not catch clicks
         return
       }
-      o.castShadow = true
+      // thin cords and lit bulbs throw speckled, distracting shadows across the walls
+      o.castShadow = !(n.startsWith('Cord') || n.startsWith('Glow'))
       o.receiveShadow = true
       if (n.startsWith('Photo')) o.material = new MeshStandardMaterial({ color: src.color, roughness: 0.4, metalness: 0 })
       else if (n === 'AccentLight' && accentLight) o.material = shared(n, accentLight, src.side)

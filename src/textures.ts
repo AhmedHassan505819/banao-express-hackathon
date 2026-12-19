@@ -67,7 +67,7 @@ export function floorTexture(base: string) {
 }
 
 /** Wallpaper pattern; one tile covers 1 x 1 metre. */
-export function wallpaperTexture(base: string, accent: string, pattern: 'dots' | 'stripes' | 'diamonds') {
+export function wallpaperTexture(base: string, accent: string, pattern: 'dots' | 'stripes' | 'diamonds' | 'gingham') {
   return make(`wall${base}${accent}${pattern}`, 512, 512, (g, w, h) => {
     g.fillStyle = base
     g.fillRect(0, 0, w, h)
@@ -75,6 +75,10 @@ export function wallpaperTexture(base: string, accent: string, pattern: 'dots' |
     g.globalAlpha = 0.55
     if (pattern === 'stripes') {
       for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 22, h)
+    } else if (pattern === 'gingham') {
+      g.globalAlpha = 0.3
+      for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 32, h)
+      for (let y = 0; y < h; y += 64) g.fillRect(0, y, w, 32)
     } else if (pattern === 'dots') {
       for (let y = 0; y < h; y += 64)
         for (let x = (y / 64) % 2 ? 32 : 0; x < w + 32; x += 64) {

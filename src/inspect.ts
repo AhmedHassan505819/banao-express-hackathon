@@ -1,9 +1,8 @@
 import gsap from 'gsap'
 import { MathUtils, Vector3 } from 'three'
 import { cam, EYE, shortest } from './cam'
-import { KIND_INFO } from './memories'
-import { ROOMS } from './rooms'
-import { useStore } from './store'
+import { heightOf } from './memories'
+import { getLayout, useStore } from './store'
 
 let saved = { yaw: 0, pitch: 0 }
 
@@ -12,8 +11,9 @@ export function inspect(id: string) {
   const s = useStore.getState()
   const m = s.memories[id]
   if (s.phase !== 'idle' || s.held || !m?.room) return
-  const slot = ROOMS[m.room].slots[m.slot]
-  const size = KIND_INFO[m.kind].height * (slot.scale ?? 1)
+  const slot = getLayout(m.room)?.slots[m.slot]
+  if (!slot) return
+  const size = heightOf(m) * (slot.scale ?? 1)
 
   const target = new Vector3(slot.pos[0], slot.pos[1] + size * 0.45, slot.pos[2])
   const toward = new Vector3(-target.x, 0, -target.z)

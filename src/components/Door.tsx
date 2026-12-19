@@ -2,8 +2,8 @@ import { useCursor } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useRef, useState } from 'react'
 import { MathUtils, type Group } from 'three'
-import { ROOMS, WALLS, type DoorDef } from '../rooms'
-import { useStore } from '../store'
+import { DOOR_X, onWall, WALLS, type DoorDef } from '../rooms'
+import { useLayout, useStore } from '../store'
 import { travel } from '../travel'
 import { Label } from './Label'
 import { Ink, Paint } from './toon'
@@ -12,12 +12,13 @@ const W = 1.2
 const H = 2.3
 
 export function Door({ door, color }: { door: DoorDef; color: string }) {
-  const { pos, rot } = WALLS[door.wall]
+  const { rot } = WALLS[door.wall]
+  const pos = onWall(door.wall, DOOR_X)
   const hinge = useRef<Group>(null)
   const [hovered, setHovered] = useState(false)
   const idle = useStore((s) => s.phase === 'idle')
   const open = useStore((s) => s.openingDoor === door.to)
-  const target = ROOMS[door.to]
+  const target = useLayout(door.to)
   useCursor(hovered && idle)
 
   useFrame((_, dt) => {
@@ -25,6 +26,8 @@ export function Door({ door, color }: { door: DoorDef; color: string }) {
     const want = open ? -1.7 : hovered && idle ? -0.12 : 0
     hinge.current.rotation.y = MathUtils.damp(hinge.current.rotation.y, want, open ? 3.5 : 8, dt)
   })
+
+  if (!target) return null
 
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
@@ -38,7 +41,7 @@ export function Door({ door, color }: { door: DoorDef; color: string }) {
       {/* light from the next room, seen when the door swings open */}
       <mesh position={[0, H / 2, 0.055]}>
         <planeGeometry args={[W, H]} />
-        <meshBasicMaterial color={target.glow} toneMapped={false} />
+        <meshBasicMaterial color={target.palette.glow} toneMapped={false} />
       </mesh>
 
       {/* frame */}
@@ -83,7 +86,7 @@ export function Door({ door, color }: { door: DoorDef; color: string }) {
         </group>
       </group>
 
-      <Label text={target.name} position={[0, H + 0.4, 0.15]} hot={hovered && idle} />
+      <Label text={target.room.name} position={[0, H + 0.4, 0.15]} hot={hovered && idle} />
     </group>
   )
 }

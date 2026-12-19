@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, Vector3, type Group } from 'three'
 import { cam } from '../cam'
 import { closeInspect } from '../inspect'
-import { KIND_INFO } from '../memories'
+import { heightOf } from '../memories'
 import { useStore } from '../store'
 import { ItemModel } from './ItemModel'
 
@@ -78,7 +78,7 @@ export function CameraRig() {
   })
 
   return (
-    <group ref={heldRef} scale={heldMemory ? Math.min(0.6, 0.26 / Math.max(KIND_INFO[heldMemory.kind].height, 0.3)) : 0.5}>
+    <group ref={heldRef} scale={heldMemory ? Math.min(0.6, 0.26 / Math.max(heightOf(heldMemory), 0.3)) : 0.5}>
       {heldMemory && <ItemModel memory={heldMemory} />}
     </group>
   )

@@ -1,7 +1,7 @@
-import { Sparkles } from '@react-three/drei'
 import { useMemo } from 'react'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Vector3 } from 'three'
-import { ROOM_HALF, ROOM_HEIGHT, WALLS, type RoomDef, type Wall } from '../rooms'
+import type { RoomLayout } from '../house'
+import { ROOM_HALF, ROOM_HEIGHT, WALLS, WIN_X, type Wall } from '../rooms'
 import { curtainTexture, floorTexture, panelTexture, rugTexture, skyTexture, sunPatchTexture, wallpaperTexture } from '../textures'
 import { Ink, Paint } from './toon'
 
@@ -14,8 +14,17 @@ export const WIN = { w: 1.7, h: 1.2, y: 1.85 }
 /** Direction sunlight travels through the window, in the window wall's local space. */
 export const SUN_LOCAL = new Vector3(0.28, -0.62, 1).normalize()
 
+interface ShellLook {
+  wall: string
+  floor: string
+  ceiling: string
+  accent: string
+  wallpaper: RoomLayout['room']['wallpaper']
+}
+
 /** Floor, ceiling, papered and panelled walls, a rug, and a sunny window. */
-export function RoomShell({ def }: { def: RoomDef }) {
+export function RoomShell({ layout }: { layout: RoomLayout }) {
+  const def = { ...layout.palette, wallpaper: layout.room.wallpaper, window: layout.window, beams: layout.beams }
   const floor = useMemo(() => {
     const t = floorTexture(def.floor).clone()
     t.repeat.set(SIZE / 2, SIZE / 2)
@@ -47,7 +56,7 @@ export function RoomShell({ def }: { def: RoomDef }) {
   )
 }
 
-function WallPanel({ wall, def }: { wall: Wall; def: RoomDef }) {
+function WallPanel({ wall, def }: { wall: Wall; def: ShellLook }) {
   const { pos, rot } = WALLS[wall]
   const paper = useMemo(() => {
     const t = wallpaperTexture(def.wall, def.accent, def.wallpaper).clone()
@@ -130,10 +139,9 @@ function Window({ wall, accent }: { wall: Wall; accent: string }) {
     return g
   }, [shaft])
 
-  const mid = shaft.floor.reduce((acc, p) => acc.add(new Vector3(...p)), new Vector3()).multiplyScalar(0.25)
-
   return (
     <group position={pos} rotation={[0, rot, 0]}>
+     <group position={[WIN_X, 0, 0]}>
       <group position={[0, y, 0.03]}>
         <mesh>
           <planeGeometry args={[w, h]} />
@@ -177,7 +185,7 @@ function Window({ wall, accent }: { wall: Wall; accent: string }) {
       <mesh geometry={patch}>
         <meshBasicMaterial map={sunPatchTexture()} color="#ffe2b0" transparent opacity={0.35} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
       </mesh>
-      <Sparkles count={45} scale={[w * 1.6, 2, 2.2]} position={[mid.x * 0.5, 1.2, mid.z * 0.5 + 0.4]} size={2.2} speed={0.18} opacity={0.6} color="#fff3d1" noise={0.6} />
+     </group>
     </group>
   )
 }
