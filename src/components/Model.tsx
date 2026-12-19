@@ -1,13 +1,14 @@
 import { useGLTF } from '@react-three/drei'
 import type { ThreeElements } from '@react-three/fiber'
 import { useMemo } from 'react'
-import { Color, FrontSide, Mesh, MeshBasicMaterial, MeshToonMaterial, type Material } from 'three'
-import { gradient, INK } from './toon'
+import { Color, FrontSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Group, type Material } from 'three'
+import { INK } from './toon'
 
 export const MODELS = [
   'diary',
   'keepsake_box',
   'time_capsule',
+  'photo_frame',
   'side_table',
   'bed',
   'sofa',
@@ -24,44 +25,67 @@ MODELS.forEach((m) => useGLTF.preload(url(m)))
 // The Blender shell has flipped normals, so with normal culling only its silhouette shows: the ink outline.
 const inkMaterial = new MeshBasicMaterial({ color: INK, side: FrontSide })
 
-// one toon material per colour, shared across every model
-const toonCache = new Map<string, Material>()
-function toon(color: Color, unlit = false) {
-  const key = `${unlit ? 'u' : 't'}${color.getHexString()}`
-  let m = toonCache.get(key)
+/** How each Blender material name should feel under light. */
+function surface(name: string) {
+  if (/^(Gold|Steel|Metal)/.test(name)) return { metalness: 0.75, roughness: 0.28 }
+  if (/^(Glass|Window)/.test(name)) return { metalness: 0, roughness: 0.08 }
+  if (/^(Wood|Backing|Stand)/.test(name)) return { metalness: 0, roughness: 0.55 }
+  if (/^(Paper|Pages|Envelope|Matboard|Lining|Cardboard|Tape)/.test(name)) return { metalness: 0, roughness: 0.9 }
+  if (/^(Book|Pot|Marble|Wax|Keyhole)/.test(name)) return { metalness: 0, roughness: 0.45 }
+  return { metalness: 0, roughness: 0.78 } // fabric, paint, plants
+}
+
+const cache = new Map<string, Material>()
+function shared(name: string, color: Color, side: Material['side']) {
+  const key = `${name}|${color.getHexString()}|${side}`
+  let m = cache.get(key)
   if (!m) {
-    m = unlit ? new MeshBasicMaterial({ color }) : new MeshToonMaterial({ color, gradientMap: gradient })
-    toonCache.set(key, m)
+    if (name.startsWith('Glow')) {
+      m = new MeshBasicMaterial({ color: color.clone().multiplyScalar(4), toneMapped: false })
+    } else {
+      m = new MeshStandardMaterial({ color, side, ...surface(name), envMapIntensity: 0.9 })
+    }
+    cache.set(key, m)
   }
   return m
 }
 
-type Props = ThreeElements['group'] & { name: ModelName; accent?: string }
-
 /**
- * A Blender-made prop with its materials swapped for cel shading.
- * "Accent" / "AccentLight" materials take the room's colour when `accent` is given.
+ * Clone of a Blender model with physically-based materials. "Accent" / "AccentLight" take `accent`
+ * (a room or memory colour). "Photo" gets its own material so each frame can show a different picture.
  */
-export function Model({ name, accent, ...props }: Props) {
+export function useModel(name: ModelName, accent?: string): Group {
   const { scene } = useGLTF(url(name))
-
-  const object = useMemo(() => {
+  return useMemo(() => {
     const root = scene.clone(true)
     const accentColor = accent ? new Color(accent) : null
-    const accentLight = accentColor ? accentColor.clone().lerp(new Color('#ffffff'), 0.55) : null
+    const accentLight = accentColor ? accentColor.clone().lerp(new Color('#ffffff'), 0.5) : null
     root.traverse((o) => {
       if (!(o instanceof Mesh)) return
-      const src = o.material as MeshToonMaterial
+      const src = o.material as MeshStandardMaterial
       const n = src.name
-      if (n.startsWith('Ink')) o.material = inkMaterial
-      else if (n.startsWith('Glow')) o.material = toon(src.color, true)
-      else if (n === 'AccentLight' && accentLight) o.material = toon(accentLight)
-      else if (n === 'Accent' && accentColor) o.material = toon(accentColor)
-      else o.material = toon(src.color)
+      if (n.startsWith('Ink')) {
+        o.material = inkMaterial
+        o.castShadow = false
+        o.receiveShadow = false
+        o.raycast = () => {} // outlines should not catch clicks
+        return
+      }
+      o.castShadow = true
+      o.receiveShadow = true
+      if (n.startsWith('Photo')) o.material = new MeshStandardMaterial({ color: src.color, roughness: 0.4, metalness: 0 })
+      else if (n === 'AccentLight' && accentLight) o.material = shared(n, accentLight, src.side)
+      else if (n === 'Accent' && accentColor) o.material = shared(n, accentColor, src.side)
+      else o.material = shared(n, src.color, src.side)
     })
     return root
   }, [scene, accent])
+}
 
+type Props = ThreeElements['group'] & { name: ModelName; accent?: string }
+
+export function Model({ name, accent, ...props }: Props) {
+  const object = useModel(name, accent)
   return (
     <group {...props}>
       <primitive object={object} />

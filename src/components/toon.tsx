@@ -1,18 +1,14 @@
 import { Outlines } from '@react-three/drei'
-import { DataTexture, NearestFilter, RedFormat } from 'three'
+import type { Texture } from 'three'
 
 export const INK = '#3a2a4a'
 
-/** Three hard light bands: the classic cel-shaded anime look. */
-export const gradient = new DataTexture(new Uint8Array([150, 215, 255]), 3, 1, RedFormat)
-gradient.minFilter = NearestFilter
-gradient.magFilter = NearestFilter
-gradient.needsUpdate = true
-
-export function Toon({ color, emissive = '#000000' }: { color: string; emissive?: string }) {
-  return <meshToonMaterial color={color} emissive={emissive} gradientMap={gradient} />
+/** Painted surface: soft, slightly rough, lit physically. */
+export function Paint({ color, emissive = '#000000', roughness = 0.7, map }: { color: string; emissive?: string; roughness?: number; map?: Texture }) {
+  return <meshStandardMaterial color={color} emissive={emissive} roughness={roughness} metalness={0} map={map ?? null} />
 }
 
-export function Ink({ thickness = 0.012 }: { thickness?: number }) {
+/** Thin anime-style ink outline for code-built meshes (Blender models carry their own). */
+export function Ink({ thickness = 0.01 }: { thickness?: number }) {
   return <Outlines thickness={thickness} color={INK} />
 }

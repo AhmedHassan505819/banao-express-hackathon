@@ -2,6 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MathUtils, Vector3, type Group } from 'three'
 import { cam } from '../cam'
+import { closeInspect } from '../inspect'
+import { KIND_INFO } from '../memories'
 import { useStore } from '../store'
 import { ItemModel } from './ItemModel'
 
@@ -12,8 +14,7 @@ const PITCH_MAX = 0.55
 export function CameraRig() {
   const { camera, gl } = useThree()
   const heldRef = useRef<Group>(null)
-  const held = useStore((s) => s.held)
-  const heldKind = useStore((s) => (s.held ? s.items[s.held].kind : null))
+  const heldMemory = useStore((s) => (s.held ? s.memories[s.held] : null))
   const offset = useMemo(() => new Vector3(), [])
 
   useEffect(() => {
@@ -36,6 +37,9 @@ export function CameraRig() {
     }
     const up = () => (dragging = false)
     const key = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement
+      if (target.closest?.('input, textarea, select, [contenteditable]')) return
+      if (e.key === 'Escape' && useStore.getState().phase === 'inspecting') return closeInspect()
       if (useStore.getState().phase !== 'idle') return
       if (e.key === 'ArrowLeft') cam.targetYaw += 0.25
       if (e.key === 'ArrowRight') cam.targetYaw -= 0.25
@@ -74,8 +78,8 @@ export function CameraRig() {
   })
 
   return (
-    <group ref={heldRef} scale={0.5}>
-      {held && heldKind && <ItemModel kind={heldKind} />}
+    <group ref={heldRef} scale={heldMemory ? Math.min(0.6, 0.26 / Math.max(KIND_INFO[heldMemory.kind].height, 0.3)) : 0.5}>
+      {heldMemory && <ItemModel memory={heldMemory} />}
     </group>
   )
 }

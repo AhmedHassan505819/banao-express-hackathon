@@ -8,9 +8,11 @@ Conventions (in three.js terms, so the numbers match the website):
   * y is up, units are metres
   * small items are centred on x/z with their base at y = 0
   * furniture has its BACK at z = 0 and faces +z, so it can sit flush on a wall
-Materials named "Accent" / "AccentLight" are recoloured per room on the website,
-"Ink" is the outline shell and "Glow" renders unlit.
+Materials named "Accent" / "AccentLight" are recoloured per room (furniture) or per
+memory (items) on the website, "Ink" is the outline shell, "Glow" renders unlit,
+"Photo" receives the user's picture, and empties named *_pivot are hinges the site animates.
 """
+import bmesh
 import bpy
 import math
 import os
@@ -22,6 +24,7 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = os.path.abspath(args[0] if args else "public/models")
 ONLY = set(args[1:])
 INK = "#3a2a4a"
+INK_SCALE = 0.7  # thinner outlines read as more refined next to soft lighting
 
 
 # ---------------------------------------------------------------- helpers
@@ -80,7 +83,42 @@ def _finish(o, name, m, bevel, segs, ink, scale=None):
     return o
 
 
-def box(name, size, at, m, bevel=0.015, segs=3, ry=0.0, rot=None, ink=None):
+def pivot(name, at):
+    """An empty at `at` (three.js coords); the website rotates it to open hinged parts."""
+    bpy.ops.object.empty_add(type="PLAIN_AXES", radius=0.05, location=P(*at))
+    o = bpy.context.active_object
+    o.name = name
+    bpy.context.view_layer.update()
+    return o
+
+
+def attach(parent, *children):
+    bpy.context.view_layer.update()
+    for c in children:
+        c.parent = parent
+        c.matrix_parent_inverse = parent.matrix_world.inverted()
+
+
+def half_sphere(name, r, at, m, upper):
+    """Open hemisphere shell (upper or lower half of a UV sphere)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, segments=40, ring_count=20, location=P(*at))
+    o = bpy.context.active_object
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    kill = [v for v in bm.verts if (v.co.z < -1e-4 if upper else v.co.z > 1e-4)]
+    bmesh.ops.delete(bm, geom=kill, context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    return _finish(o, name, m, 0, 0, None)
+
+
+def plane(name, w, h, at, m, rot=(radians(90), 0, 0), ink=0):
+    """A UV-mapped rectangle facing +z (three.js) by default."""
+    bpy.ops.mesh.primitive_plane_add(size=1, location=P(*at), rotation=rot)
+    return _finish(bpy.context.active_object, name, m, 0, 0, ink, (w, h, 1))
+
+
+def box(name, size, at, m, bevel=0.015, segs=4, ry=0.0, rot=None, ink=None):
     bpy.ops.mesh.primitive_cube_add(size=1, location=P(*at), rotation=rot or (0, 0, ry))
     return _finish(bpy.context.active_object, name, m, bevel, segs, ink, S(*size))
 
@@ -119,7 +157,7 @@ def finalize(thickness):
         for mod in list(o.modifiers):
             bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.ops.object.shade_smooth_by_angle(angle=radians(35))
-        t = o.get("ink", thickness)
+        t = o.get("ink", thickness) * INK_SCALE
         if t <= 0:
             continue
         o.data.materials.append(ink)
@@ -151,51 +189,129 @@ def wood_dark():
 
 # ---------------------------------------------------------------- items
 
-def diary():
-    cover = mat("Cover", "#b48cf0")
-    gold = mat("Gold", "#f6c453")
-    box("cover_bottom", (0.34, 0.016, 0.44), (0, 0.008, 0), cover, bevel=0.005)
-    box("pages", (0.32, 0.05, 0.42), (0.008, 0.041, 0), mat("Pages", "#fff7e6"), bevel=0.004)
-    box("cover_top", (0.34, 0.016, 0.44), (0, 0.074, 0), cover, bevel=0.005)
-    box("spine", (0.026, 0.084, 0.44), (-0.165, 0.041, 0), mat("Spine", "#8f63d6"), bevel=0.01)
-    box("clasp", (0.03, 0.088, 0.07), (0.174, 0.041, 0), gold, bevel=0.006)
-    # a little heart on the cover
-    for s in (-1, 1):
-        cyl(f"heart_{s}", 0.026, 0.006, (s * 0.018, 0.085, -0.012), gold, bevel=0.002, ink=0)
-    box("heart_tip", (0.037, 0.006, 0.037), (0, 0.085, 0.006), gold, bevel=0.002, ry=radians(45), ink=0)
-    box("bookmark", (0.022, 0.004, 0.1), (0.06, 0.03, 0.25), mat("Ribbon", "#ff6b8b"), bevel=0, ink=0)
-    return 0.005
+def rot2(ox, oz, ry):
+    """Rotate a three.js x/z offset by ry around the vertical axis."""
+    return ox * math.cos(ry) + oz * math.sin(ry), -ox * math.sin(ry) + oz * math.cos(ry)
 
 
 def keepsake_box():
-    rib = mat("Ribbon", "#ffffff")
-    box("base", (0.5, 0.34, 0.5), (0, 0.17, 0), mat("Box", "#f4a6b8"), bevel=0.035)
-    box("lid", (0.55, 0.1, 0.55), (0, 0.39, 0), mat("Lid", "#ffc9d6"), bevel=0.03)
-    box("band_x", (0.08, 0.35, 0.506), (0, 0.175, 0), rib, bevel=0.004, ink=0)
-    box("band_z", (0.506, 0.35, 0.08), (0, 0.175, 0), rib, bevel=0.004, ink=0)
-    box("lid_band_x", (0.08, 0.104, 0.556), (0, 0.39, 0), rib, bevel=0.004, ink=0)
-    box("lid_band_z", (0.556, 0.104, 0.08), (0, 0.39, 0), rib, bevel=0.004, ink=0)
-    for s in (-1, 1):  # bow loops: stretched rings standing up, tilted outward
-        torus(f"loop_{s}", 0.06, 0.02, (s * 0.075, 0.49, 0), rib,
-              rot=(radians(90), radians(-s * 25), 0), scale=(1.45, 1, 1))
-    sphere("knot", 0.036, (0, 0.47, 0), rib)
-    return 0.008
+    """Hollow box with a few treasures inside and a lid hinged at the back (lid_pivot)."""
+    acc, accl = mat("Accent", "#f4a6b8"), mat("AccentLight", "#ffc9d6")
+    rib, paper = mat("Ribbon", "#fffaf5"), mat("Paper", "#fffdf7")
+    W, H, T = 0.5, 0.34, 0.028
+    box("bottom", (W, T, W), (0, T / 2, 0), acc, bevel=0.012)
+    box("wall_front", (W, H, T), (0, H / 2, W / 2 - T / 2), acc, bevel=0.012)
+    box("wall_back", (W, H, T), (0, H / 2, -W / 2 + T / 2), acc, bevel=0.012)
+    for s in (-1, 1):
+        box(f"wall_{s}", (T, H, W - 2 * T + 0.002), (s * (W / 2 - T / 2), H / 2, 0), acc, bevel=0.012)
+    box("lining", (W - 2 * T, 0.006, W - 2 * T), (0, T + 0.003, 0), mat("Lining", "#fff3e6"), bevel=0, ink=0)
+    # ribbon running down the outside of each wall
+    box("band_front", (0.07, H, 0.006), (0, H / 2, W / 2 + 0.003), rib, bevel=0, ink=0)
+    box("band_back", (0.07, H, 0.006), (0, H / 2, -W / 2 - 0.003), rib, bevel=0, ink=0)
+    for s in (-1, 1):
+        box(f"band_side_{s}", (0.006, H, 0.07), (s * (W / 2 + 0.003), H / 2, 0), rib, bevel=0, ink=0)
+
+    # treasures inside: a polaroid, a sealed envelope and a marble
+    ry = 0.35
+    box("polaroid", (0.15, 0.006, 0.18), (-0.08, T + 0.012, 0.03), paper, bevel=0.002, ry=ry, ink=0.003)
+    ox, oz = rot2(0, -0.015, ry)
+    box("polaroid_photo", (0.125, 0.002, 0.125), (-0.08 + ox, T + 0.016, 0.03 + oz),
+        mat("PhotoSky", "#8ecbff"), bevel=0, ry=ry, ink=0)
+    box("envelope", (0.22, 0.012, 0.14), (0.06, T + 0.03, -0.07), mat("Envelope", "#ffe7a8"),
+        bevel=0.004, ry=-0.3, ink=0.003)
+    cyl("wax_seal", 0.022, 0.008, (0.06, T + 0.04, -0.07), mat("Wax", "#e0475f"), bevel=0.003, ink=0)
+    sphere("marble", 0.03, (0.13, T + 0.03, 0.12), mat("Marble", "#7fd6c8"))
+
+    # lid, hinged along the back top edge
+    hinge = pivot("lid_pivot", (0, H, -W / 2))
+    lid = box("lid", (W + 0.05, 0.085, W + 0.05), (0, H + 0.0425, 0), accl, bevel=0.03)
+    lb1 = box("lid_band_x", (0.07, 0.088, W + 0.056), (0, H + 0.0425, 0), rib, bevel=0.004, ink=0)
+    lb2 = box("lid_band_z", (W + 0.056, 0.088, 0.07), (0, H + 0.0425, 0), rib, bevel=0.004, ink=0)
+    loops = [torus(f"loop_{s}", 0.055, 0.018, (s * 0.07, H + 0.14, 0), rib,
+                   rot=(radians(90), radians(-s * 25), 0), scale=(1.45, 1, 1)) for s in (-1, 1)]
+    knot = sphere("knot", 0.032, (0, H + 0.12, 0), rib)
+    attach(hinge, lid, lb1, lb2, knot, *loops)
+    return 0.009
+
+
+def diary():
+    """Hard-cover diary; the top cover swings open on cover_pivot (along the spine)."""
+    cover, gold = mat("Accent", "#b48cf0"), mat("Gold", "#f6c453")
+    pages = mat("Pages", "#fff7e6")
+    box("cover_bottom", (0.34, 0.016, 0.44), (0, 0.008, 0), cover, bevel=0.005)
+    box("pages", (0.32, 0.05, 0.42), (0.008, 0.041, 0), pages, bevel=0.004)
+    ruled = mat("Ruled", "#cfc6ec")
+    for i in range(9):  # ruled lines on the first page
+        box(f"rule_{i}", (0.26, 0.001, 0.003), (0.02, 0.0665, -0.15 + i * 0.037), ruled, bevel=0, ink=0)
+    box("spine", (0.028, 0.086, 0.44), (-0.166, 0.041, 0), mat("AccentLight", "#8f63d6"), bevel=0.01)
+    box("bookmark", (0.022, 0.004, 0.1), (0.06, 0.03, 0.25), mat("Ribbon", "#ff6b8b"), bevel=0, ink=0)
+
+    hinge = pivot("cover_pivot", (-0.165, 0.074, 0))
+    top = box("cover_top", (0.34, 0.016, 0.44), (0, 0.074, 0), cover, bevel=0.005)
+    clasp = box("clasp", (0.03, 0.03, 0.07), (0.172, 0.074, 0), gold, bevel=0.006)
+    hearts = [cyl(f"heart_{s}", 0.026, 0.006, (s * 0.018, 0.085, -0.012), gold, bevel=0.002, ink=0)
+              for s in (-1, 1)]
+    tip = box("heart_tip", (0.037, 0.006, 0.037), (0, 0.085, 0.006), gold, bevel=0.002, ry=radians(45), ink=0)
+    attach(hinge, top, clasp, tip, *hearts)
+    return 0.006
 
 
 def time_capsule():
-    gold = mat("Gold", "#f6c453")
-    # a UV sphere pulled apart at the equator becomes a capsule
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.16, segments=32, ring_count=16, location=P(0, 0.34, 0))
-    body = bpy.context.active_object
-    for v in body.data.vertices:
-        v.co.z += 0.18 if v.co.z >= -1e-6 else -0.18
-    _finish(body, "shell", mat("Shell", "#7fd6c8"), 0, 0, None)
-    torus("band", 0.163, 0.026, (0, 0.34, 0), gold)
-    torus("band_low", 0.162, 0.016, (0, 0.22, 0), gold)
-    cyl("window", 0.06, 0.03, (0, 0.42, 0.155), mat("Window", "#e9fbff"), rot=(radians(90), 0, 0), bevel=0.006)
-    torus("window_rim", 0.062, 0.013, (0, 0.42, 0.168), gold, rot=(radians(90), 0, 0))
-    cyl("cap", 0.05, 0.05, (0, 0.69, 0), gold, bevel=0.012)
-    cyl("stand", 0.22, 0.06, (0, 0.03, 0), mat("Stand", "#5aa99d"), r2=0.19, bevel=0.012)
+    """Capsule whose dome lifts on lid_pivot; a padlock (padlock) seals it shut."""
+    acc, accl, gold = mat("Accent", "#7fd6c8"), mat("AccentLight", "#bfeee6"), mat("Gold", "#f6c453")
+    R, y0, y1 = 0.16, 0.16, 0.5
+    half_sphere("bowl", R, (0, y0, 0), acc, upper=False)
+    bpy.ops.mesh.primitive_cylinder_add(radius=R, depth=y1 - y0, vertices=40, end_fill_type="NOTHING",
+                                        location=P(0, (y0 + y1) / 2, 0))
+    _finish(bpy.context.active_object, "wall", acc, 0, 0, None)
+    cyl("inner_floor", R - 0.004, 0.008, (0, y1 - 0.09, 0), mat("Lining", "#fff3e6"), bevel=0, ink=0)
+    cyl("scroll", 0.035, 0.2, (0, y1 - 0.05, 0), mat("Paper", "#fffdf7"),
+        rot=(0, radians(90), 0), bevel=0.006, ink=0.004)
+    torus("scroll_tie", 0.037, 0.007, (0, y1 - 0.05, 0), mat("Ribbon", "#ff6b8b"), rot=(0, radians(90), 0))
+    sphere("charm", 0.028, (0.08, y1 - 0.055, 0.06), gold)
+    torus("band_low", 0.162, 0.014, (0, 0.26, 0), gold)
+    torus("rim", R + 0.004, 0.012, (0, y1, 0), gold)
+    cyl("window", 0.05, 0.02, (0, 0.34, R - 0.002), mat("Glass", "#e9fbff"), rot=(radians(90), 0, 0), bevel=0.005)
+    torus("window_rim", 0.053, 0.011, (0, 0.34, R + 0.006), gold, rot=(radians(90), 0, 0))
+    cyl("stand", 0.22, 0.06, (0, 0.03, 0), mat("Stand", "#5b4a6b"), r2=0.19, bevel=0.012)
+
+    hinge = pivot("lid_pivot", (0, y1, -R))
+    dome = half_sphere("dome", R + 0.003, (0, y1 + 0.003, 0), accl, upper=True)
+    lid_rim = torus("lid_rim", R + 0.006, 0.013, (0, y1 + 0.012, 0), gold)
+    cap = cyl("cap", 0.045, 0.045, (0, y1 + R + 0.015, 0), gold, bevel=0.012)
+    hasp = box("hasp", (0.05, 0.07, 0.01), (0, y1 + 0.005, R + 0.012), gold, bevel=0.004)
+    attach(hinge, dome, lid_rim, cap, hasp)
+
+    lock = pivot("padlock", (0, y1 - 0.06, R + 0.03))
+    body = box("lock_body", (0.085, 0.075, 0.034), (0, y1 - 0.075, R + 0.03), gold, bevel=0.012)
+    shackle = torus("lock_shackle", 0.026, 0.008, (0, y1 - 0.035, R + 0.03), mat("Steel", "#c9c9d6"),
+                    rot=(radians(90), 0, 0))
+    keyhole = cyl("keyhole", 0.009, 0.006, (0, y1 - 0.08, R + 0.048), mat("Keyhole", "#3a2a4a"),
+                  rot=(radians(90), 0, 0), bevel=0, ink=0)
+    attach(lock, body, shackle, keyhole)
+    return 0.008
+
+
+def photo_frame():
+    """Standing frame; the "photo" plane (material Photo) shows the user's picture."""
+    acc = mat("Accent", "#f4a6b8")
+    w, h, d, b = 0.36, 0.44, 0.03, 0.05
+    cy = h / 2 + 0.005
+    root = pivot("frame_root", (0, 0, 0))
+    parts = [
+        box("frame_top", (w, b, d), (0, h - b / 2 + 0.005, 0), acc, bevel=0.01),
+        box("frame_bottom", (w, b, d), (0, b / 2 + 0.005, 0), acc, bevel=0.01),
+        box("frame_left", (b, h - 2 * b, d), (-w / 2 + b / 2, cy, 0), acc, bevel=0.01),
+        box("frame_right", (b, h - 2 * b, d), (w / 2 - b / 2, cy, 0), acc, bevel=0.01),
+        box("matboard", (w - 2 * b + 0.01, h - 2 * b + 0.01, 0.008), (0, cy, -0.004),
+            mat("Matboard", "#fffaf5"), bevel=0, ink=0),
+        box("backing", (w - 0.02, h - 0.02, 0.01), (0, cy, -0.016), mat("Backing", "#a66d48"), bevel=0.004),
+        plane("photo", w - 2 * b - 0.03, h - 2 * b - 0.03, (0, cy, 0.0015), mat("Photo", "#d9d4e8")),
+    ]
+    attach(root, *parts)
+    root.rotation_euler = (radians(-11), 0, 0)  # lean back
+    box("leg", (0.04, 0.3, 0.012), (0, 0.14, -0.1), mat("Backing", "#a66d48"), bevel=0.004,
+        rot=(radians(24), 0, 0))
     return 0.008
 
 
@@ -225,6 +341,11 @@ def bed():
     box("mattress", (1.42, 0.2, 1.94), (0, 0.49, 1.1), mat("Sheet", "#fffaf5"), bevel=0.06)
     box("blanket", (1.48, 0.08, 1.25), (0, 0.6, 1.43), mat("Accent", "#f48fb1"), bevel=0.035)
     box("fold", (1.49, 0.06, 0.16), (0, 0.63, 0.85), mat("AccentLight", "#ffd0e0"), bevel=0.025)
+    stitch = mat("Stitch", "#fffaf5")
+    for x in (-0.37, 0, 0.37):  # quilt stitching
+        box("stitch", (0.008, 0.004, 1.1), (x, 0.642, 1.48), stitch, bevel=0, ink=0)
+    for z in (1.2, 1.6, 1.95):
+        box("stitch", (1.4, 0.004, 0.008), (0, 0.642, z), stitch, bevel=0, ink=0)
     for x in (-0.34, 0.34):
         box("pillow", (0.6, 0.15, 0.36), (x, 0.66, 0.38), mat("Pillow", "#ffffff"), bevel=0.07)
     return 0.015
@@ -238,6 +359,8 @@ def sofa():
         box(f"arm_{s}", (0.26, 0.6, 0.9), (s * 1.02, 0.44, 0.48), acc, bevel=0.1)
         box(f"seat_{s}", (0.86, 0.16, 0.64), (s * 0.45, 0.53, 0.6), accl, bevel=0.06)
         box(f"back_cushion_{s}", (0.84, 0.42, 0.14), (s * 0.45, 0.8, 0.38), accl, bevel=0.06)
+        for bx in (-0.22, 0.22):  # tufting buttons
+            sphere(f"tuft_{s}_{bx}", 0.018, (s * 0.45 + bx, 0.82, 0.455), acc, ink=0)
     box("pillow", (0.34, 0.34, 0.11), (0.55, 0.78, 0.52), mat("Cushion", "#ffd56b"), bevel=0.06,
         rot=(radians(12), 0, radians(-14)))
     for x in (-0.85, 0.85):
@@ -320,6 +443,7 @@ def attic_boxes():
 
 
 ASSETS = {
+    "photo_frame": photo_frame,
     "diary": diary,
     "keepsake_box": keepsake_box,
     "time_capsule": time_capsule,

@@ -2,23 +2,24 @@ import { useCursor } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useRef, useState } from 'react'
 import type { Mesh } from 'three'
-import type { RoomId, Vec3 } from '../rooms'
+import type { RoomId, SlotDef } from '../rooms'
 import { useStore } from '../store'
 import { Model } from './Model'
 
-/** A little round table. While you hold something, empty tables show a glowing ring you can click. */
-export function Slot({ room, index, position, color }: { room: RoomId; index: number; position: Vec3; color: string }) {
-  const [x, y, z] = position // y is the table-top height (the Blender table is built for 0.8)
+/** A spot for a memory. While carrying one, empty spots show a glowing ring you can click. */
+export function Slot({ room, index, slot, color }: { room: RoomId; index: number; slot: SlotDef; color: string }) {
+  const [x, y, z] = slot.pos
+  const s = slot.scale ?? 1
   const ring = useRef<Mesh>(null)
   const [hovered, setHovered] = useState(false)
-  const empty = useStore((s) => !Object.values(s.items).some((i) => i.room === room && i.slot === index))
-  const canPlace = useStore((s) => !!s.held && s.phase === 'idle') && empty
+  const empty = useStore((st) => !Object.values(st.memories).some((m) => m.room === room && m.slot === index))
+  const canPlace = useStore((st) => !!st.held && st.phase === 'idle') && empty
   useCursor(hovered && canPlace)
 
   useFrame((state) => {
     if (!ring.current) return
     const pulse = 1 + Math.sin(state.clock.elapsedTime * 4) * 0.06
-    ring.current.scale.setScalar(hovered ? 1.15 : pulse)
+    ring.current.scale.setScalar((hovered ? 1.15 : pulse) * s)
   })
 
   const click = (e: ThreeEvent<MouseEvent>) => {
@@ -29,13 +30,12 @@ export function Slot({ room, index, position, color }: { room: RoomId; index: nu
 
   return (
     <group position={[x, 0, z]}>
-      <Model name="side_table" accent={color} />
-
+      {slot.table && <Model name="side_table" accent={color} />}
       {canPlace && (
         <>
-          <mesh ref={ring} position={[0, y + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.24, 0.32, 40]} />
-            <meshBasicMaterial color="#ffffff" transparent opacity={hovered ? 1 : 0.75} />
+          <mesh ref={ring} position={[0, y + 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.24, 0.32, 48]} />
+            <meshBasicMaterial color="#fff6d8" transparent opacity={hovered ? 1 : 0.8} toneMapped={false} />
           </mesh>
           <mesh
             position={[0, y + 0.25, 0]}
@@ -43,7 +43,7 @@ export function Slot({ room, index, position, color }: { room: RoomId; index: nu
             onPointerOver={(e) => (e.stopPropagation(), setHovered(true))}
             onPointerOut={() => setHovered(false)}
           >
-            <cylinderGeometry args={[0.45, 0.45, 0.5, 16]} />
+            <cylinderGeometry args={[0.42 * s, 0.42 * s, 0.5, 16]} />
             <meshBasicMaterial visible={false} />
           </mesh>
         </>

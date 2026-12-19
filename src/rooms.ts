@@ -1,10 +1,16 @@
 export type RoomId = 'bedroom' | 'living' | 'attic'
 export type Wall = 'north' | 'south' | 'east' | 'west'
-export type ItemKind = 'box' | 'diary' | 'capsule'
 export type Vec3 = [number, number, number]
 
 /** Blender model file names (public/models/<name>.glb). */
 export type DecorModel = 'bed' | 'sofa' | 'bookshelf' | 'plant' | 'floor_lamp' | 'attic_boxes'
+
+/** A spot where a memory can rest. `table` draws a side table under it; `scale` shrinks items on small surfaces. */
+export interface SlotDef {
+  pos: Vec3
+  table?: boolean
+  scale?: number
+}
 
 /** Furniture: back at local z = 0 facing +z, so `rot` turns it to face into the room. */
 export interface Decor {
@@ -28,7 +34,9 @@ export interface RoomDef {
   glow: string // light seen through an open door into this room
   window: Wall
   doors: DoorDef[]
-  slots: Vec3[] // where items rest (top of a little table)
+  slots: SlotDef[]
+  wallpaper: 'dots' | 'stripes' | 'diamonds'
+  beams?: boolean
   decor: Decor[]
 }
 
@@ -46,12 +54,14 @@ export const WALLS: Record<Wall, { pos: Vec3; rot: number }> = {
 const W = ROOM_HALF - 0.03 // flush against a wall, clear of the skirting board
 const FACE = { north: 0, south: Math.PI, east: -Math.PI / 2, west: Math.PI / 2 }
 
-const corners: Vec3[] = [
-  [-2.6, 0.8, -2.6],
-  [2.6, 0.8, -2.6],
-  [2.6, 0.8, 2.6],
-  [-2.6, 0.8, 2.6],
+const corners: SlotDef[] = [
+  { pos: [-2.6, 0.8, -2.6], table: true },
+  { pos: [2.6, 0.8, -2.6], table: true },
+  { pos: [2.6, 0.8, 2.6], table: true },
+  { pos: [-2.6, 0.8, 2.6], table: true },
 ]
+const SHELF_TOP = 1.8
+const SHELF_IN = W - 0.18
 
 export const ROOMS: Record<RoomId, RoomDef> = {
   bedroom: {
@@ -64,7 +74,13 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     glow: '#ffd6e4',
     window: 'north',
     doors: [{ to: 'living', wall: 'east' }],
-    slots: corners,
+    wallpaper: 'dots',
+    slots: [
+      ...corners,
+      { pos: [0, SHELF_TOP, SHELF_IN], scale: 0.7 }, // bookshelf top
+      { pos: [-2.45, 0.64, 0.3], scale: 0.9 }, // on the bed
+      { pos: [-0.55, 0, -3.3] }, // floor under the window
+    ],
     decor: [
       { model: 'bed', pos: [-W, 0, 0], rot: FACE.west },
       { model: 'bookshelf', pos: [0, 0, W], rot: FACE.south },
@@ -85,7 +101,13 @@ export const ROOMS: Record<RoomId, RoomDef> = {
       { to: 'bedroom', wall: 'west' },
       { to: 'attic', wall: 'north' },
     ],
-    slots: corners,
+    wallpaper: 'stripes',
+    slots: [
+      ...corners,
+      { pos: [-0.45, 0.61, 3.37], scale: 0.85 }, // sofa, left seat
+      { pos: [0.45, 0.61, 3.37], scale: 0.85 }, // sofa, right seat
+      { pos: [SHELF_IN, SHELF_TOP, 0], scale: 0.7 }, // bookshelf top
+    ],
     decor: [
       { model: 'sofa', pos: [0, 0, W], rot: FACE.south },
       { model: 'bookshelf', pos: [W, 0, 0], rot: FACE.east },
@@ -103,7 +125,14 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     glow: '#ffe6bf',
     window: 'east',
     doors: [{ to: 'living', wall: 'south' }],
-    slots: corners,
+    wallpaper: 'diamonds',
+    beams: true,
+    slots: [
+      ...corners,
+      { pos: [-3.64, 0.9, 0.44], scale: 0.8 }, // on the stacked boxes
+      { pos: [0, SHELF_TOP, -SHELF_IN], scale: 0.7 }, // bookshelf top
+      { pos: [3.2, 0, -0.9] }, // floor by the window
+    ],
     decor: [
       { model: 'attic_boxes', pos: [-W, 0, 0.2], rot: FACE.west },
       { model: 'bookshelf', pos: [0, 0, -W], rot: FACE.north },
@@ -111,22 +140,4 @@ export const ROOMS: Record<RoomId, RoomDef> = {
       { model: 'plant', pos: [3.5, 0, 1.6] },
     ],
   },
-}
-
-export const ITEM_NAMES: Record<ItemKind, string> = {
-  box: 'Keepsake Box',
-  diary: 'Diary',
-  capsule: 'Time Capsule',
-}
-
-export interface ItemState {
-  kind: ItemKind
-  room: RoomId | null // null while held
-  slot: number
-}
-
-export const INITIAL_ITEMS: Record<string, ItemState> = {
-  diary: { kind: 'diary', room: 'bedroom', slot: 0 },
-  box: { kind: 'box', room: 'bedroom', slot: 2 },
-  capsule: { kind: 'capsule', room: 'living', slot: 1 },
 }
