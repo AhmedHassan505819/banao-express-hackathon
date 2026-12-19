@@ -33,6 +33,8 @@ interface State {
   phase: Phase
   openingDoor: RoomId | null
   inspecting: string | null
+  /** A memory shown off (lid open) on the landing page tour. Not saved. */
+  showcase: string | null
 
   /** Pick up a memory. If already holding one, the two swap places. */
   grab: (id: string) => void
@@ -72,6 +74,7 @@ interface State {
   setPhase: (phase: Phase) => void
   setOpeningDoor: (to: RoomId | null) => void
   setInspecting: (id: string | null) => void
+  setShowcase: (id: string | null) => void
   reset: () => void
 }
 
@@ -96,6 +99,7 @@ export const useStore = create<State>()(
         phase: 'idle',
         openingDoor: null,
         inspecting: null,
+        showcase: null,
 
         grab: (id) => {
           const { memories, held, phase } = get()
@@ -270,6 +274,7 @@ export const useStore = create<State>()(
         setPhase: (phase) => set({ phase }),
         setOpeningDoor: (openingDoor) => set({ openingDoor }),
         setInspecting: (inspecting) => set({ inspecting }),
+        setShowcase: (showcase) => set({ showcase }),
         reset: () =>
           set({ room: 'bedroom', rooms: demoHouse(), memories: demoMemories(), held: null, inspecting: null }),
       }

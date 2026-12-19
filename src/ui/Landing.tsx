@@ -1,13 +1,14 @@
-import { ArrowRight, BookHeart, Gift, Hourglass, Image as ImageIcon, LogIn, Map as MapIcon, Sparkle } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { ArrowDown, ArrowRight, LogIn } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { cam } from '../cam'
 import { cloudEnabled, useAccount } from '../cloud'
-import { boxImage, keepsakeUrl } from '../memories'
+import { keepsakeUrl, type MemoryKind } from '../memories'
+import { usePet } from '../pet'
 import { useStore } from '../store'
-import { mascot } from './icons'
+import { endTour, faceWindow, followMochi, showKind } from '../tour'
 import './landing.css'
 
-/** While the landing or onboarding is up, the room behind turns slowly, like someone looking around. */
+/** While nothing in particular is being shown, the room behind turns slowly, like someone looking around. */
 export function useDrift(on: boolean) {
   useEffect(() => {
     if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -16,7 +17,7 @@ export function useDrift(on: boolean) {
     const base = cam.targetYaw
     const tick = (t: number) => {
       const s = (t - t0) / 1000
-      cam.targetYaw = base + Math.sin(s * 0.08) * 0.55
+      cam.targetYaw = base + Math.sin(s * 0.08) * 0.45
       cam.targetPitch = -0.06 + Math.sin(s * 0.05) * 0.03
       raf = requestAnimationFrame(tick)
     }
@@ -25,24 +26,65 @@ export function useDrift(on: boolean) {
   }, [on])
 }
 
-const MEMORIES = [
-  { icon: Gift, name: 'Keepsake boxes', line: 'Photos tumble in and land where they land. Rummage through them by hand.', art: boxImage('shoebox'), tilt: -3 },
-  { icon: BookHeart, name: 'Diaries', line: 'Write straight onto the page, tape in a photo, turn the page.', art: keepsakeUrl('letter'), tilt: 2 },
-  { icon: Hourglass, name: 'Time capsules', line: 'Hold to seal. It stays locked until the day you chose.', art: keepsakeUrl('token'), tilt: -1.5 },
-  { icon: ImageIcon, name: 'Photo frames', line: 'Drop in a picture and watch it develop.', art: keepsakeUrl('instant'), tilt: 3 },
-  { icon: Sparkle, name: 'Memory jars', line: 'Voice notes become fireflies. Tap one to hear it again.', art: keepsakeUrl('cassette'), tilt: -2.5 },
+type Stop = { id: string; kind: MemoryKind | 'mochi'; title: string; body: string; side: 1 | -1 }
+
+/** The tour: each stop turns the camera to the real thing in the room behind the page. */
+const STOPS: Stop[] = [
+  {
+    id: 'box',
+    kind: 'box',
+    title: 'A box you can rummage through',
+    body: "Add a photo and watch it fall in, landing on top of last summer's tickets. Every photo becomes a polaroid, every voice note a cassette. Dig through the pile by hand to find them again.",
+    side: -1,
+  },
+  {
+    id: 'diary',
+    kind: 'diary',
+    title: 'A diary with real pages',
+    body: 'Write straight onto the paper, stamp the mood of the day, tape in a photo, and turn the page when you are done.',
+    side: 1,
+  },
+  {
+    id: 'frame',
+    kind: 'frame',
+    title: 'Photos that develop',
+    body: 'Drop a picture into a frame and watch it come up out of the grey, like an instant photo on a summer afternoon.',
+    side: -1,
+  },
+  {
+    id: 'mochi',
+    kind: 'mochi',
+    title: 'And Mochi, who lives here',
+    body: "A little house spirit. It naps in the sunbeam, plays fetch, and when you ask, it sniffs out a memory you'd forgotten. The closer you get, the more tricks it learns.",
+    side: 1,
+  },
 ]
 
-const PLAN = [
-  ['#ffe4ec', '#e3f4e8', null],
-  ['#f1e4cf', '#e2eefc', '#eee6fb'],
-  [null, '#ffe9dc', null],
-] as const
+function NameForm({ onBuild, cta = 'Start my house' }: { onBuild: (name: string) => void; cta?: string }) {
+  const [name, setName] = useState('')
+  return (
+    <form
+      className="lp-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onBuild(name.trim())
+      }}
+    >
+      <label className="lp-field">
+        <span>Your name</span>
+        <input value={name} maxLength={30} autoComplete="given-name" placeholder="What should Mochi call you?" onChange={(e) => setName(e.target.value)} />
+      </label>
+      <button className="lp-cta" type="submit">
+        {cta} <ArrowRight size={18} strokeWidth={2.5} aria-hidden />
+      </button>
+    </form>
+  )
+}
 
 export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignIn }: {
   loading: boolean
   progress: number
-  onBuild: () => void
+  onBuild: (name?: string) => void
   onEnter: () => void
   onSample: () => void
   onSignIn: () => void
@@ -50,17 +92,43 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
   const profile = useStore((s) => s.profile)
   const user = useAccount((s) => s.user)
   const scroller = useRef<HTMLDivElement>(null)
-  useDrift(true)
+  const [stop, setStop] = useState<string | null>(null)
+  const [shown, setShown] = useState<Record<string, boolean>>({})
+  useDrift(stop === null)
 
-  const primary = profile ? (
-    <button className="lp-cta" onClick={onEnter} disabled={loading}>
-      {loading ? `Opening the door… ${Math.round(progress)}%` : `Go home to ${profile.houseName}`} {!loading && <ArrowRight size={18} strokeWidth={2.5} aria-hidden />}
-    </button>
-  ) : (
-    <button className="lp-cta" onClick={onBuild}>
-      Build your house <ArrowRight size={18} strokeWidth={2.5} aria-hidden />
-    </button>
-  )
+  useEffect(() => faceWindow(), [])
+
+  // the stop whose caption is in the middle of the screen drives the camera
+  useEffect(() => {
+    const root = scroller.current
+    if (!root) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const id = (e.target as HTMLElement).dataset.stop!
+          if (e.isIntersecting) setStop(id)
+          else setStop((cur) => (cur === id ? null : cur))
+        }
+      },
+      { root, rootMargin: '-45% 0px -45% 0px' },
+    )
+    root.querySelectorAll('[data-stop]').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (loading) return
+    const s = STOPS.find((x) => x.id === stop)
+    if (!s) return endTour()
+    if (s.kind === 'mochi') {
+      usePet.getState().act('come')
+      return followMochi(s.side)
+    }
+    const found = showKind(s.kind, s.side)
+    setShown((m) => ({ ...m, [s.id]: found }))
+  }, [stop, loading])
+
+  useEffect(() => () => useStore.getState().setShowcase(null), [])
 
   return (
     <div className="landing" ref={scroller}>
@@ -73,7 +141,7 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
           Memory House
         </span>
         {cloudEnabled && !user && (
-          <button className="ghost small" onClick={onSignIn}>
+          <button className="lp-link" onClick={onSignIn}>
             <LogIn size={15} strokeWidth={2.25} aria-hidden /> Sign in
           </button>
         )}
@@ -82,90 +150,107 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
 
       <section className="lp-hero">
         <div className="lp-copy">
-          <p className="lp-eyebrow">{profile ? `Welcome back, ${profile.name}` : 'A memory palace you can hold'}</p>
-          <h1>
-            Build a house for <em>everything</em> you want to remember.
-          </h1>
-          <p className="lp-lede">
-            Room by room, box by box. Drop in photos and voice notes, write in a diary, seal letters for later. Mochi keeps
-            the place warm while you're away.
-          </p>
-          <div className="lp-actions">
-            {primary}
-            <button className="ghost lp-second" onClick={profile ? onBuild : onSample} disabled={!profile && loading}>
-              {profile ? 'Start a new house' : loading ? `Loading the sample… ${Math.round(progress)}%` : 'Peek at a sample house'}
-            </button>
-          </div>
-          <p className="lp-note">
-            {cloudEnabled
-              ? 'Free. No account needed to start; sign in to keep your house on every device.'
-              : 'Free, no account needed. Your house is saved in this browser.'}
-          </p>
+          {profile ? (
+            <>
+              <h1>
+                Welcome back, <em>{profile.name || 'friend'}</em>.
+              </h1>
+              <p className="lp-lede">
+                {profile.houseName} is just as you left it. Mochi has probably been napping in the sunbeam.
+              </p>
+              <div className="lp-actions">
+                <button className="lp-cta" onClick={onEnter} disabled={loading}>
+                  {loading ? `Opening the door… ${Math.round(progress)}%` : 'Go home'} {!loading && <ArrowRight size={18} strokeWidth={2.5} aria-hidden />}
+                </button>
+                <button className="lp-link" onClick={() => onBuild()}>
+                  Start a new house instead
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1>
+                Build a house for <em>everything</em> you want to remember.
+              </h1>
+              <p className="lp-lede">
+                Room by room, box by box. Drop in photos and voice notes, write in a diary, seal letters for later. It's
+                all yours, and it all stays put.
+              </p>
+              <NameForm onBuild={onBuild} />
+              <p className="lp-note">
+                Free, no account needed.{' '}
+                <button className="lp-link inline" onClick={onSample} disabled={loading}>
+                  {loading ? `Loading the sample house… ${Math.round(progress)}%` : 'Or look around a sample house first'}
+                </button>
+              </p>
+            </>
+          )}
         </div>
-        <div className="lp-peek" aria-hidden>
-          <span className="lp-scribble">a real room, live. this could be yours</span>
-          <svg className="lp-arrow" viewBox="0 0 120 60">
+        <span className="lp-scribble" aria-hidden>
+          a real room, live
+          <svg viewBox="0 0 120 60">
             <path d="M6 10c30 2 62 10 92 36" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
             <path d="m88 46 11 1-3-11" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-        </div>
-        <img className="lp-mochi" src={mascot('mochi-wave')} alt="Mochi, the house spirit, waving" />
-        <button className="lp-scroll" onClick={() => scroller.current?.scrollTo({ top: innerHeight * 0.92, behavior: 'smooth' })}>
-          What's inside
+        </span>
+        <button className="lp-scroll" onClick={() => scroller.current?.scrollTo({ top: innerHeight * 0.85, behavior: 'smooth' })}>
+          Take the tour <ArrowDown size={15} strokeWidth={2.5} aria-hidden />
         </button>
       </section>
 
-      <section className="lp-sheet">
-        <div className="lp-section lp-kinds">
-          <header>
-            <h2>Every memory opens its own way</h2>
-            <p>Not one more notes app. Each keepsake asks to be handled differently, the way real ones do.</p>
-          </header>
-          <ul className="lp-cards">
-            {MEMORIES.map(({ icon: Icon, name, line, art, tilt }) => (
-              <li key={name} className="lp-card" style={{ rotate: `${tilt}deg` }}>
-                <img src={art} alt="" loading="lazy" />
-                <h3>
-                  <Icon size={17} strokeWidth={2.25} aria-hidden /> {name}
-                </h3>
-                <p>{line}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div className="lp-tour">
+        {STOPS.map((s) => (
+          <section key={s.id} className={`lp-stop ${s.side < 0 ? 'left' : 'right'}${stop === s.id ? ' on' : ''}`} data-stop={s.id}>
+            <div className="lp-caption">
+              <h2>{s.title}</h2>
+              <p>{s.body}</p>
+              {s.kind !== 'mochi' && shown[s.id] === false && <p className="lp-aside">There isn't one in this room yet; you'll make your own.</p>}
+            </div>
+          </section>
+        ))}
+      </div>
 
-        <div className="lp-section lp-mochi-band">
-          <img src={mascot('mochi-heart')} alt="" loading="lazy" />
-          <div>
-            <h2>Mochi lives here too</h2>
-            <p>
-              A little house spirit who wanders your rooms, naps in the sunbeams and comes running when you call. Pet it,
-              feed it, play fetch, or ask it to dig up a memory you'd forgotten. The more time you spend together, the more
-              tricks it learns.
-            </p>
+      <section className="lp-sheet">
+        <div className="lp-more">
+          <h2>Two more ways to keep things</h2>
+          <div className="lp-pair">
+            <div>
+              <img src={keepsakeUrl('token')} alt="" loading="lazy" />
+              <h3>Time capsules</h3>
+              <p>Fill one with letters to your future self, choose the day it opens, then press and hold to seal it. Until then, you can only shake it.</p>
+            </div>
+            <div>
+              <img src={keepsakeUrl('cassette')} alt="" loading="lazy" />
+              <h3>Memory jars</h3>
+              <p>Hold to record a laugh, a goodnight, a song. Each voice note becomes a firefly in the jar. Tap one to hear it again.</p>
+            </div>
           </div>
         </div>
 
-        <div className="lp-section lp-plan">
+        <div className="lp-plan">
           <div className="lp-mini-plan" aria-hidden>
-            {PLAN.flat().map((c, i) => (
+            {['#ffe4ec', '#e3f4e8', null, '#f1e4cf', '#e2eefc', '#eee6fb', null, '#ffe9dc', null].map((c, i) => (
               <span key={i} className={c ? 'room' : 'lot'} style={c ? { background: c } : undefined} />
             ))}
           </div>
           <div>
-            <h2>
-              <MapIcon size={22} strokeWidth={2.25} aria-hidden /> Your house, your floor plan
-            </h2>
+            <h2>Your house, your floor plan</h2>
             <p>
-              Start with one room. Add a bedroom for the everyday, an attic for the things you can't throw away, a sunroom for
-              summers. Pick the colours and wallpaper. Doors appear wherever two rooms meet.
+              Start with one room. Add a bedroom for the everyday, an attic for the things you can't throw away, a sunroom
+              for summers. Pick the colours and the wallpaper. Doors appear wherever two rooms meet.
             </p>
           </div>
         </div>
 
         <div className="lp-final">
-          <h2>{profile ? 'Your house is waiting.' : 'Your first room is one click away.'}</h2>
-          {primary}
+          <h2>{profile ? 'Your house is waiting.' : 'Your first room is one name away.'}</h2>
+          {profile ? (
+            <button className="lp-cta" onClick={onEnter} disabled={loading}>
+              Go home <ArrowRight size={18} strokeWidth={2.5} aria-hidden />
+            </button>
+          ) : (
+            <NameForm onBuild={onBuild} />
+          )}
           <p className="lp-foot">Made with Blender and three.js for the Banao Express hackathon.</p>
         </div>
       </section>

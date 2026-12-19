@@ -17,7 +17,7 @@ export function Item({ memory, slot }: { memory: Memory; slot: SlotDef }) {
   const ref = useRef<Group>(null)
   const [hovered, setHovered] = useState(false)
   const idle = useStore((s) => s.phase === 'idle')
-  const open = useStore((s) => s.inspecting === memory.id)
+  const open = useStore((s) => s.inspecting === memory.id || s.showcase === memory.id)
   useCursor(hovered && idle)
 
   const [x, y, z] = slot.pos

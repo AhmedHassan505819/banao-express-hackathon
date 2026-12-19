@@ -16,6 +16,9 @@ import { useModel } from './Model'
  */
 
 const SCALE = 1.3
+
+/** Where Mochi is right now (for the camera on the landing page tour). */
+export const mochiAt = new Vector3()
 const REACH = 2.35 // how far from the middle Mochi wanders (furniture lines the walls)
 const WALK = 0.55
 const RUN = 1.35
@@ -181,6 +184,7 @@ export function Mochi() {
       pet.gain(1)
     }
     if (action === 'nap') speak(pick(LINES.nap))
+    if (action === 'come') speak(pick(LINES.hello))
     if (action === 'dance') speak(pick(LINES.dance))
     if (action === 'dig') {
       const st2 = useStore.getState()
@@ -296,6 +300,21 @@ export function Mochi() {
           break
         case 'gift':
           st.trick = null
+          break
+        case 'come':
+          if (trick.step === 0) {
+            goTo(nearYou(), RUN)
+            trick.step = 1
+          } else if (trick.step === 1 && !st.target) {
+            st.wave = 1
+            trick.step = 2
+            trick.t0 = now
+          } else if (trick.step === 2 && now - trick.t0 > 2.2) {
+            st.wave = 0
+            st.trick = null
+            st.mode = 'idle'
+            st.until = now + 6
+          }
           break
         case 'fetch':
           if (trick.step === 0 && st.ballT >= 1) {
@@ -418,6 +437,7 @@ export function Mochi() {
     const sq = st.squash + breathe + (asleep ? -0.08 : 0)
 
     g.position.set(st.pos.x, hop, st.pos.z)
+    mochiAt.copy(st.pos)
     g.rotation.y = st.heading + st.spin
     if (parts.body) {
       parts.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5)

@@ -4,11 +4,10 @@ import gsap from 'gsap'
 import { Map as MapIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PCFShadowMap } from 'three'
-import { cam, EYE } from './cam'
 import { initCloud, useAccount } from './cloud'
 import { Experience } from './components/Experience'
-import { onWall } from './rooms'
-import { getLayout, useStore, type Saved } from './store'
+import { useStore, type Saved } from './store'
+import { faceWindow } from './tour'
 import { arrive } from './travel'
 import { AccountDialog } from './ui/Account'
 import { Coach, resetCoach } from './ui/Coach'
@@ -20,20 +19,12 @@ import { MemoryPanel } from './ui/MemoryPanel'
 import { Onboarding } from './ui/Onboarding'
 import { PetMenu } from './ui/PetMenu'
 
-/** Stand in the middle of the room, facing its window. */
-function faceWindow() {
-  const win = getLayout()?.window
-  const [wx, , wz] = win ? onWall(win, 0) : [0, 0, -1]
-  cam.pos.set(0, EYE, 0)
-  cam.yaw = cam.targetYaw = Math.atan2(-wx, -wz)
-  cam.pitch = cam.targetPitch = -0.05
-}
-
 type Mode = 'landing' | 'onboarding' | 'house'
 
 export default function App() {
   const [mode, setMode] = useState<Mode>('landing')
   const [account, setAccount] = useState(false)
+  const [firstName, setFirstName] = useState('')
   const before = useRef<Saved | null>(null) // the house as it was, in case onboarding is abandoned
   const { active, progress } = useProgress()
   const loading = active || progress < 100
@@ -60,12 +51,13 @@ export default function App() {
       .timeline()
       .to('#fade', { opacity: 1, duration: 0.45, ease: 'power1.in' })
       .call(() => {
+        useStore.getState().setShowcase(null)
         change()
         faceWindow()
         arrive()
       })
 
-  const build = async () => {
+  const build = async (name = '') => {
     const st = useStore.getState()
     if (st.profile) {
       const ok = await confirmDialog({
@@ -77,6 +69,8 @@ export default function App() {
       if (!ok) return
     }
     before.current = { profile: st.profile, room: st.room, rooms: st.rooms, memories: st.memories, held: null }
+    st.setShowcase(null)
+    setFirstName(name)
     setAccount(false)
     setMode('onboarding')
   }
@@ -101,7 +95,10 @@ export default function App() {
     })
   }
 
-  const enter = () => cut(() => setMode('house'))
+  const enter = () => cut(() => {
+    useStore.getState().setShowcase(null)
+    setMode('house')
+  })
 
   const openPlan = () => {
     const st = useStore.getState()
@@ -176,8 +173,8 @@ export default function App() {
       {mode === 'landing' && (
         <Landing loading={loading} progress={progress} onBuild={build} onEnter={enter} onSample={sample} onSignIn={() => setAccount(true)} />
       )}
-      {mode === 'onboarding' && <Onboarding loading={loading} progress={progress} onBack={abandon} onDone={movedIn} />}
-      {account && <AccountDialog onClose={() => setAccount(false)} onNewHouse={build} onSample={sample} />}
+      {mode === 'onboarding' && <Onboarding loading={loading} progress={progress} initialName={firstName} onBack={abandon} onDone={movedIn} />}
+      {account && <AccountDialog onClose={() => setAccount(false)} onNewHouse={() => build()} onSample={sample} />}
       <ConfirmDialog />
 
       <div className="bar top" />

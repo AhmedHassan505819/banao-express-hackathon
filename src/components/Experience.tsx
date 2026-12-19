@@ -112,7 +112,7 @@ export function Experience({ live = true }: { live?: boolean }) {
             <Item key={`${room}-${m.id}`} memory={m} slot={layout.slots[m.slot]} />
           ))}
       </Suspense>
-      <Suspense fallback={null}>{live ? <Mochi /> : null}</Suspense>
+      <Suspense fallback={null}><Mochi /></Suspense>
 
       <EffectComposer multisampling={4}>
         <N8AO halfRes aoRadius={0.45} distanceFalloff={0.6} intensity={2.4} color="#2a1a30" />

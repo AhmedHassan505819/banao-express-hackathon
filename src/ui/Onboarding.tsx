@@ -12,10 +12,11 @@ const STEPS: Step[] = ['name', 'house', 'room']
  * Moving in: Mochi asks your name, what the house is called, and which room comes first.
  * The room behind changes as you choose, so you see it before you move in.
  */
-export function Onboarding({ loading, progress, onBack, onDone }: { loading: boolean; progress: number; onBack: () => void; onDone: () => void }) {
-  const [step, setStep] = useState<Step>('name')
-  const [name, setName] = useState(useStore.getState().profile?.name ?? '')
-  const [houseName, setHouseName] = useState('')
+export function Onboarding({ loading, progress, initialName = '', onBack, onDone }: { loading: boolean; progress: number; initialName?: string; onBack: () => void; onDone: () => void }) {
+  // a name typed on the landing page skips straight to naming the house
+  const [step, setStep] = useState<Step>(initialName.trim() ? 'house' : 'name')
+  const [name, setName] = useState(initialName || (useStore.getState().profile?.name ?? ''))
+  const [houseName, setHouseName] = useState(initialName.trim() ? `${initialName.trim()}'s house` : '')
   const [first, setFirst] = useState<FirstRoom>({ template: 'bedroom', palette: TEMPLATES.bedroom.palette, wallpaper: TEMPLATES.bedroom.wallpaper })
   const input = useRef<HTMLInputElement>(null)
   useDrift(true)

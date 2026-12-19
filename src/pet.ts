@@ -6,7 +6,7 @@ import { persist } from 'zustand/middleware'
  * hunger creeps back over a few hours, so a visit now and then is noticed.
  */
 
-export type PetAction = 'pet' | 'feed' | 'fetch' | 'dig' | 'dance' | 'nap' | 'gift'
+export type PetAction = 'pet' | 'feed' | 'fetch' | 'dig' | 'dance' | 'nap' | 'gift' | 'come'
 
 export const TRICKS: { id: PetAction; label: string; hearts: number }[] = [
   { id: 'pet', label: 'Pet', hearts: 0 },
