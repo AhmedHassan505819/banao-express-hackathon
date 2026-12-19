@@ -1,8 +1,10 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-import { Suspense, useMemo } from 'react'
-import { Vector3 } from 'three'
+import { useFrame } from '@react-three/fiber'
+import { Suspense, useMemo, useRef } from 'react'
+import { DirectionalLight, Vector3 } from 'three'
+import { ambient } from '../ambient'
 import { WALLS } from '../rooms'
 import { useLayout, useStore } from '../store'
 import { CameraRig } from './CameraRig'
@@ -11,6 +13,7 @@ import { Item } from './Item'
 import { Model } from './Model'
 import { RoomShell, SUN_LOCAL } from './RoomShell'
 import { Slot } from './Slot'
+import { AmbientDriver } from './WindowLife'
 
 const UP = new Vector3(0, 1, 0)
 
@@ -25,6 +28,7 @@ export function Experience() {
   const room = useStore((s) => s.room)
   const memories = useStore((s) => s.memories)
   const layout = useLayout()
+  const sunLight = useRef<DirectionalLight>(null)
   const win = layout?.window ?? "north"
 
   // the sun comes in through this room's window
@@ -43,6 +47,11 @@ export function Experience() {
       })
   }, [layout])
 
+  // the sun dims while a cloud drifts across it
+  useFrame(() => {
+    if (sunLight.current) sunLight.current.intensity = 2.4 * (0.35 + 0.65 * ambient.sun)
+  })
+
   if (!layout) return null
   const def = layout.palette
 
@@ -51,7 +60,9 @@ export function Experience() {
       <color attach="background" args={[def.ceiling]} />
       <ambientLight intensity={0.2} />
       <hemisphereLight args={['#fff8f0', def.floor, 0.5]} />
+      <AmbientDriver />
       <directionalLight
+        ref={sunLight}
         position={sunPos}
         intensity={2.4}
         color="#ffe4bd"

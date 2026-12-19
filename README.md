@@ -11,6 +11,13 @@ Click a memory to open it, carry it through any door, and put it down on any glo
 
 Built for the Banao Express hackathon.
 
+## A room that feels lived in
+- **Real sunlight**: the light through the window is raymarched haze, so the shafts carry the window bars, soften with distance, and fall on the floor as glowing panes. Dust drifts through them
+- **A breeze**: gusts come and go at random, billowing the curtains and swaying the branch outside, whose leaf shadows dapple the sunlight
+- **Weather**: clouds drift across the window and now and then pass over the sun, dimming the room
+- **Visitors**: birds cross the sky, and every so often the magpie lands on the windowsill (click it to shoo it away)
+- **Little things**: the wall clock keeps real time, and the plants lean in the air
+
 ## Build your own house
 Open the **House plan** (button at the top, or press **M**) to see the whole house from above.
 
@@ -30,7 +37,7 @@ From the start screen, **Build my own house** begins with a single empty room. *
 - **＋ New memory** makes a new box, diary, capsule or frame
 
 ## Tech
-- React Three Fiber (Three.js) + drei: physically lit rendering with soft shadows and window sunlight
+- React Three Fiber (Three.js) + drei: physically lit rendering with soft shadows; custom GLSL for the raymarched sunbeam, dust and swaying plants
 - @react-three/postprocessing: ambient occlusion, bloom, vignette, neutral tone mapping
 - GSAP: door cutscenes and room fades
 - Zustand: house and memories, saved in the browser; idb-keyval for photos

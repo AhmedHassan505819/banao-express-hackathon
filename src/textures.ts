@@ -136,44 +136,11 @@ export function rugTexture(accent: string) {
   }, false)
 }
 
-export function skyTexture() {
-  return make('sky', 256, 256, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h)
-    gr.addColorStop(0, '#7fc4ff')
-    gr.addColorStop(0.7, '#cfeaff')
-    gr.addColorStop(1, '#fff4dc')
-    g.fillStyle = gr
-    g.fillRect(0, 0, w, h)
-    g.fillStyle = '#ffffff'
-    const cloud = (x: number, y: number, s: number) =>
-      [[0, 0, 1], [0.8, -0.3, 1.2], [1.7, 0, 0.9]].forEach(([dx, dy, r]) => {
-        g.beginPath()
-        g.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2)
-        g.fill()
-      })
-    cloud(40, 90, 18)
-    cloud(160, 150, 14)
-  }, false)
-}
-
 export function curtainTexture(color: string) {
   return make(`curtain${color}`, 256, 64, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, w, 0)
     for (let i = 0; i <= 8; i++) gr.addColorStop(i / 8, i % 2 ? shade(color, -0.12) : shade(color, 0.15))
     g.fillStyle = gr
     g.fillRect(0, 0, w, h)
-  }, false)
-}
-
-/** Soft, window-shaped patch of sunlight for the floor. */
-export function sunPatchTexture() {
-  return make('sunpatch', 256, 256, (g, w, h) => {
-    g.filter = 'blur(6px)'
-    g.fillStyle = '#ffffff'
-    const pad = 20
-    const gap = 10
-    const pw = (w - pad * 2 - gap) / 2
-    const ph = (h - pad * 2 - gap) / 2
-    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) g.fillRect(pad + i * (pw + gap), pad + j * (ph + gap), pw, ph)
   }, false)
 }

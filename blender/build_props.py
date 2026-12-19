@@ -731,9 +731,12 @@ def wall_clock():
         L = 0.035 if i % 3 == 0 else 0.018
         box(f"tick_{i}", (0.01, L, 0.004), (0.18 * math.sin(a), 0.18 * math.cos(a), 0.057), ink_m, bevel=0,
             rot=(0, -a, 0) if False else (0, 0, 0), ink=0)
-    box("hour", (0.014, 0.1, 0.006), (0.035, 0.035, 0.06), ink_m, bevel=0, rot=(0, radians(-45), 0), ink=0)
-    box("minute", (0.01, 0.15, 0.006), (-0.0, 0.07, 0.062), ink_m, bevel=0, ink=0)
-    cyl("pin", 0.014, 0.012, (0, 0, 0.064), brass(), rot=(radians(90), 0, 0), bevel=0, ink=0)
+    # hands point at 12 and turn on their pivots (rotation about z); the website sets the real time
+    hp, mp, sp = pivot("hour_pivot", (0, 0, 0.06)), pivot("minute_pivot", (0, 0, 0.06)), pivot("second_pivot", (0, 0, 0.06))
+    attach(hp, box("hour", (0.016, 0.1, 0.006), (0, 0.04, 0.06), ink_m, bevel=0, ink=0))
+    attach(mp, box("minute", (0.011, 0.155, 0.006), (0, 0.065, 0.063), ink_m, bevel=0, ink=0))
+    attach(sp, box("second", (0.005, 0.17, 0.004), (0, 0.06, 0.066), mat("Accent", "#f48fb1"), bevel=0, ink=0))
+    cyl("pin", 0.014, 0.012, (0, 0, 0.068), brass(), rot=(radians(90), 0, 0), bevel=0, ink=0)
     return 0.008
 
 

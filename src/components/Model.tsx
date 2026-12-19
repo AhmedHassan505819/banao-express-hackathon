@@ -1,7 +1,8 @@
 import { useGLTF } from '@react-three/drei'
-import type { ThreeElements } from '@react-three/fiber'
+import { useFrame, type ThreeElements } from '@react-three/fiber'
 import { useMemo } from 'react'
-import { Color, FrontSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Group, type Material } from 'three'
+import { Color, FrontSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Group, type Material, type Object3D } from 'three'
+import { uniforms } from '../ambient'
 import { INK } from './toon'
 
 export const MODELS = [
@@ -73,6 +74,33 @@ function shared(name: string, color: Color, side: Material['side']) {
   return m
 }
 
+// Plants sway in the air from the window. Each material gets a twin whose vertices lean with height
+// (the outline shell too, so the ink stays on its leaf).
+const SWAYS: readonly string[] = ['plant', 'plant_tall']
+const swayCache = new Map<Material, Material>()
+function swaying(m: Material) {
+  let s = swayCache.get(m)
+  if (!s) {
+    s = m.clone()
+    s.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = uniforms.uTime
+      shader.uniforms.uBreeze = uniforms.uBreeze
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uBreeze;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float lean = transformed.y * transformed.y * (0.012 + 0.03 * uBreeze);
+          transformed.x += sin(uTime * 1.3 + transformed.y * 2.0) * lean;
+          transformed.z += sin(uTime * 1.7 + transformed.x * 3.0 + 1.0) * lean * 0.6;`,
+        )
+    }
+    s.customProgramCacheKey = () => 'sway'
+    swayCache.set(m, s)
+  }
+  return s
+}
+
 /**
  * Clone of a Blender model with physically-based materials. "Accent" / "AccentLight" take `accent`
  * (a room or memory colour). "Photo" gets its own material so each frame can show a different picture.
@@ -102,8 +130,28 @@ export function useModel(name: ModelName, accent?: string): Group {
       else if (n === 'Accent' && accentColor) o.material = shared(n, accentColor, src.side)
       else o.material = shared(n, src.color, src.side)
     })
+    if (SWAYS.includes(name)) root.traverse((o) => o instanceof Mesh && (o.material = swaying(o.material as Material)))
     return root
-  }, [scene, accent])
+  }, [scene, accent, name])
+}
+
+/** The wall clock keeps real time, second hand ticking. */
+function Clock({ object }: { object: Object3D }) {
+  const hands = useMemo(
+    () => ({ h: object.getObjectByName('hour_pivot'), m: object.getObjectByName('minute_pivot'), s: object.getObjectByName('second_pivot') }),
+    [object],
+  )
+  useFrame(() => {
+    const d = new Date()
+    const ms = d.getMilliseconds() / 1000
+    const tick = d.getSeconds() + Math.min(1, ms * 6) ** 0.5 // snaps over in the first moment of each second
+    const min = d.getMinutes() + d.getSeconds() / 60
+    const hour = (d.getHours() % 12) + min / 60
+    if (hands.s) hands.s.rotation.z = (-tick / 60) * Math.PI * 2
+    if (hands.m) hands.m.rotation.z = (-min / 60) * Math.PI * 2
+    if (hands.h) hands.h.rotation.z = (-hour / 12) * Math.PI * 2
+  })
+  return null
 }
 
 type Props = ThreeElements['group'] & { name: ModelName; accent?: string }
@@ -113,6 +161,7 @@ export function Model({ name, accent, ...props }: Props) {
   return (
     <group {...props}>
       <primitive object={object} />
+      {name === 'wall_clock' && <Clock object={object} />}
     </group>
   )
 }

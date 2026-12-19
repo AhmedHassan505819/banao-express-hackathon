@@ -1,0 +1,142 @@
+/**
+ * The room's weather: a breeze that gusts now and then, clouds that drift over the sun, birds that
+ * cross the window and a magpie that sometimes drops by. Everything moving in the room reads from
+ * here, so the curtains, the leaves outside and their dappled shadows all sway to the same gust.
+ */
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a)
+
+export interface Bird {
+  x: number // 0..1 across the window view
+  y: number
+  vx: number
+  size: number
+  phase: number
+}
+
+export const ambient = {
+  time: 0,
+  /** 0 = still air, 1 = a proper gust */
+  breeze: 0.25,
+  /** 1 = full sun, lower while a cloud passes over it */
+  sun: 1,
+  birds: [] as Bird[],
+  /** a magpie visiting the windowsill: when it arrived, and how long it stays (seconds) */
+  magpie: null as null | { since: number; stay: number; x: number; leaving: number | null },
+}
+
+/** Shared shader uniforms (the light shaft, sunlit floor, dust and swaying plants all use them). */
+export const uniforms = {
+  uTime: { value: 0 },
+  uBreeze: { value: 0.25 },
+  uSun: { value: 1 },
+}
+
+let breezeTarget = 0.25
+let sunTarget = 1
+const next = { gust: 2, cloud: rand(14, 22), clear: Infinity, birds: rand(4, 8), magpie: rand(14, 22) }
+
+/** Advance the weather by `dt` seconds. Called once a frame. */
+export function tickAmbient(dt: number) {
+  const a = ambient
+  a.time += dt
+  const t = a.time
+
+  if (t > next.gust) {
+    // mostly gentle air, sometimes a real gust
+    breezeTarget = Math.random() < 0.3 ? rand(0.65, 1) : rand(0.08, 0.4)
+    next.gust = t + rand(4, 11)
+  }
+  if (t > next.cloud) {
+    sunTarget = rand(0.45, 0.72)
+    next.clear = t + rand(4, 9)
+    next.cloud = Infinity
+  }
+  if (t > next.clear) {
+    sunTarget = 1
+    next.clear = Infinity
+    next.cloud = t + rand(22, 50)
+  }
+  if (t > next.birds) {
+    const n = Math.random() < 0.5 ? 1 : Math.floor(rand(2, 5))
+    const dir = Math.random() < 0.5 ? 1 : -1
+    const y = rand(0.12, 0.45)
+    for (let i = 0; i < n; i++)
+      a.birds.push({
+        x: dir > 0 ? -0.08 - i * rand(0.04, 0.09) : 1.08 + i * rand(0.04, 0.09),
+        y: y + rand(-0.06, 0.06),
+        vx: dir * rand(0.11, 0.17),
+        size: rand(0.8, 1.2),
+        phase: rand(0, 6),
+      })
+    next.birds = t + rand(10, 24)
+  }
+  a.birds = a.birds.filter((b) => {
+    b.x += b.vx * dt
+    b.y += Math.sin(t * 1.3 + b.phase) * 0.004 * dt
+    return b.x > -0.6 && b.x < 1.6
+  })
+  if (t > next.magpie && !a.magpie) {
+    a.magpie = { since: t, stay: rand(9, 15), x: rand(-0.45, 0.45), leaving: null }
+  }
+  if (a.magpie && a.magpie.leaving === null && t - a.magpie.since > a.magpie.stay) a.magpie.leaving = t
+  if (a.magpie?.leaving != null && t - a.magpie.leaving > 1.2) {
+    a.magpie = null
+    next.magpie = t + rand(40, 80)
+  }
+
+  // ease towards the targets so nothing ever jumps
+  a.breeze += (breezeTarget - a.breeze) * Math.min(1, dt * 0.9)
+  a.sun += (sunTarget - a.sun) * Math.min(1, dt * 0.6)
+  uniforms.uTime.value = t
+  uniforms.uBreeze.value = a.breeze
+  uniforms.uSun.value = a.sun
+}
+
+/** Shoo the magpie off the windowsill. */
+export function shooMagpie() {
+  if (ambient.magpie && ambient.magpie.leaving === null) ambient.magpie.leaving = ambient.time
+}
+
+/**
+ * Sideways sway of the leaves outside (and their shadows), in metres at the window. Same formula in
+ * the GLSL below and the window view, so shadows match the branch you can see.
+ */
+export const leafSway = (t: number, breeze: number) => [
+  (Math.sin(t * 1.3) * 0.6 + Math.sin(t * 2.9) * 0.3) * (0.03 + 0.07 * breeze),
+  Math.cos(t * 1.7) * 0.4 * (0.03 + 0.07 * breeze),
+]
+
+/** GLSL: how much sunlight reaches a point (window-local coords, glass at z = 0, +z into the room). */
+export const WINDOW_LIGHT_GLSL = /* glsl */ `
+uniform vec3 uSunDir;
+uniform vec3 uWin; // half width, half height, centre height of the window opening
+uniform float uTime;
+uniform float uBreeze;
+uniform float uSun;
+
+float hash12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.07 + 3.1) * 0.3 + vnoise(p * 4.3 + 7.7) * 0.15; }
+
+float windowLight(vec3 p) {
+  if (p.z < 0.0) return 0.0;
+  float s = p.z / uSunDir.z;                       // distance travelled since the glass
+  vec2 q = p.xy - uSunDir.xy * s - vec2(0.0, uWin.z); // where that ray came through the window
+  float soft = 0.01 + 0.035 * s;                   // the penumbra widens with distance, like real sun
+  vec2 d = (uWin.xy - 0.045) - abs(q);
+  float pane = smoothstep(-soft, soft, min(d.x, d.y));
+  float bars = smoothstep(0.025 - soft, 0.025 + soft, abs(q.x)) * smoothstep(0.025 - soft, 0.025 + soft, abs(q.y));
+  // leaves on the branch outside, top-left of the window, swaying with the breeze
+  float amp = 0.03 + 0.07 * uBreeze;
+  vec2 sway = vec2(sin(uTime * 1.3) * 0.6 + sin(uTime * 2.9) * 0.3, cos(uTime * 1.7) * 0.4) * amp;
+  float corner = 1.0 - smoothstep(0.25, 1.0, length((q - vec2(-uWin.x, uWin.y)) / vec2(1.1, 0.95)));
+  float leaves = smoothstep(0.42, 0.6 + soft * 2.0, fbm((q - sway) * 6.5));
+  float dapple = mix(1.0, leaves, corner * 0.9);
+  return pane * bars * dapple;
+}
+`
