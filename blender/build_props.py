@@ -258,42 +258,132 @@ def rot2(ox, oz, ry):
 
 
 def keepsake_box():
-    """Hollow box with a few treasures inside and a lid hinged at the back (lid_pivot)."""
-    acc, accl = mat("Accent", "#f4a6b8"), mat("AccentLight", "#ffc9d6")
+    """Gift-style keepsake box: quilted lid with pearl buttons, satin ribbon cross with a full bow and a tag,
+    brass corners, an embossed heart on the front. The lid is hinged at its back bottom edge (lid_pivot)."""
+    acc, accl = mat("Accent", "#f4a6b8"), mat("AccentLight", "#fad3dc")
     rib, paper = mat("Ribbon", "#fffaf5"), mat("Paper", "#fffdf7")
-    W, H, T = 0.5, 0.34, 0.028
-    box("bottom", (W, T, W), (0, T / 2, 0), acc, bevel=0.012)
-    box("wall_front", (W, H, T), (0, H / 2, W / 2 - T / 2), acc, bevel=0.012)
-    box("wall_back", (W, H, T), (0, H / 2, -W / 2 + T / 2), acc, bevel=0.012)
+    pearl = mat("Pearl", "#fff8f0")
+    W, H, T = 0.48, 0.31, 0.026
+    box("bottom", (W, T, W), (0, T / 2, 0), acc, bevel=0.01)
+    box("wall_front", (W, H, T), (0, H / 2, W / 2 - T / 2), acc, bevel=0.01)
+    box("wall_back", (W, H, T), (0, H / 2, -W / 2 + T / 2), acc, bevel=0.01)
     for s in (-1, 1):
-        box(f"wall_{s}", (T, H, W - 2 * T + 0.002), (s * (W / 2 - T / 2), H / 2, 0), acc, bevel=0.012)
+        box(f"wall_{s}", (T, H, W - 2 * T + 0.002), (s * (W / 2 - T / 2), H / 2, 0), acc, bevel=0.01)
     box("lining", (W - 2 * T, 0.006, W - 2 * T), (0, T + 0.003, 0), mat("Lining", "#fff3e6"), bevel=0, ink=0)
-    # ribbon running down the outside of each wall
-    box("band_front", (0.07, H, 0.006), (0, H / 2, W / 2 + 0.003), rib, bevel=0, ink=0)
-    box("band_back", (0.07, H, 0.006), (0, H / 2, -W / 2 - 0.003), rib, bevel=0, ink=0)
+    # plinth trim and brass corner caps at the foot
+    PW = W + 0.016
+    box("plinth", (PW, 0.034, PW), (0, 0.017, 0), accl, bevel=0.01)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            box(f"foot_corner_{sx}_{sz}", (0.05, 0.042, 0.05), (sx * (PW / 2 - 0.021), 0.021, sz * (PW / 2 - 0.021)),
+                brass(), bevel=0.012, ink=0.004)
+    # embossed heart on the front with a stitched outline
+    hy = 0.165
+    emb = prism("front_heart", _soft_heart(0.11, 48), 0, 0.007, accl, bevel=0.003, ink=0.004)
+    emb.rotation_euler = (radians(90), 0, 0)
+    emb.location = P(0, hy, W / 2)
+    sp = _resample(_soft_heart(0.11, 160, 0.016), 0.0115)
+    for i, (x, z) in enumerate(sp):
+        nx_, nz_ = sp[(i + 1) % len(sp)]
+        ang = math.atan2(nx_ - x, nz_ - z)
+        b = box(f"stitch_{i}", (0.0025, 0.0062, 0.002), (x, hy - z, W / 2 + 0.0008), mat("Stitch", "#fffaf5"), bevel=0,
+                rot=(0, -ang, 0), ink=0)
+
+    # treasures inside, resting on crumpled tissue: a polaroid, a sealed envelope, a marble and a flower
+    YT = H - 0.1
+    _crumple("tissue", W - 2 * T - 0.004, W - 2 * T - 0.004, YT, mat("Tissue", "#fbe2c8"), amp=0.012, edge_rise=0.05,
+             peaks=[(-0.19, -0.19, 0.015, 0.08), (0.19, 0.18, 0.012, 0.07)])
+    _polaroid("polaroid", (-0.075, YT + 0.016, 0.04), 0.35, paper, mat("PhotoSky", "#8ecbff"), w=0.13,
+              tilt=(radians(-4), radians(3)))
+    box("envelope", (0.19, 0.01, 0.125), (0.07, YT + 0.018, -0.07), mat("Envelope", "#ffe7a8"),
+        bevel=0.004, rot=(radians(3), radians(-3), -0.3), ink=0.003)
+    cyl("wax_seal", 0.018, 0.007, (0.07, YT + 0.026, -0.07), mat("Wax", "#e0475f"), bevel=0.003, ink=0)
+    sphere("marble", 0.026, (0.14, YT + 0.03, 0.12), mat("Marble", "#7fd6c8"))
+    rose = mat("Rose", "#e86a85")
+    for i, (dx, dz, r) in enumerate([(0, 0, 0.016), (0.012, 0.007, 0.012), (-0.011, 0.008, 0.012), (0.002, -0.013, 0.012)]):
+        _ball(f"rose_{i}", r, (-0.13 + dx, YT + 0.03, -0.1 + dz), rose, scale=(1, 1, 0.75), ink=0.003, segs=16)
+    tube("rose_stem", [(-0.12, YT + 0.024, -0.085), (-0.09, YT + 0.02, -0.05), (-0.07, YT + 0.018, -0.03)], 0.0025,
+         mat("Leaf", "#6cc57c"), ink=0)
+
+    # lid: hollow, overhanging, quilted top framed by a soft rim, hinged on the back bottom edge
+    LW, SK = W + 0.036, 0.075
+    y_bot = H - 0.022
+    y_top = y_bot + SK
+    hinge = pivot("lid_pivot", (0, y_bot, -LW / 2))
+    lid = [box("lid", (LW, 0.02, LW), (0, y_top - 0.01, 0), acc, bevel=0.008)]
     for s in (-1, 1):
-        box(f"band_side_{s}", (0.006, H, 0.07), (s * (W / 2 + 0.003), H / 2, 0), rib, bevel=0, ink=0)
-
-    # treasures inside: a polaroid, a sealed envelope and a marble
-    ry = 0.35
-    box("polaroid", (0.15, 0.006, 0.18), (-0.08, T + 0.012, 0.03), paper, bevel=0.002, ry=ry, ink=0.003)
-    ox, oz = rot2(0, -0.015, ry)
-    box("polaroid_photo", (0.125, 0.002, 0.125), (-0.08 + ox, T + 0.016, 0.03 + oz),
-        mat("PhotoSky", "#8ecbff"), bevel=0, ry=ry, ink=0)
-    box("envelope", (0.22, 0.012, 0.14), (0.06, T + 0.03, -0.07), mat("Envelope", "#ffe7a8"),
-        bevel=0.004, ry=-0.3, ink=0.003)
-    cyl("wax_seal", 0.022, 0.008, (0.06, T + 0.04, -0.07), mat("Wax", "#e0475f"), bevel=0.003, ink=0)
-    sphere("marble", 0.03, (0.13, T + 0.03, 0.12), mat("Marble", "#7fd6c8"))
-
-    # lid, hinged along the back top edge
-    hinge = pivot("lid_pivot", (0, H, -W / 2))
-    lid = box("lid", (W + 0.05, 0.085, W + 0.05), (0, H + 0.0425, 0), accl, bevel=0.03)
-    lb1 = box("lid_band_x", (0.07, 0.088, W + 0.056), (0, H + 0.0425, 0), rib, bevel=0.004, ink=0)
-    lb2 = box("lid_band_z", (W + 0.056, 0.088, 0.07), (0, H + 0.0425, 0), rib, bevel=0.004, ink=0)
-    loops = [torus(f"loop_{s}", 0.055, 0.018, (s * 0.07, H + 0.14, 0), rib,
-                   rot=(radians(90), radians(-s * 25), 0), scale=(1.45, 1, 1)) for s in (-1, 1)]
-    knot = sphere("knot", 0.032, (0, H + 0.12, 0), rib)
-    attach(hinge, lid, lb1, lb2, knot, *loops)
+        lid.append(box(f"lid_skirt_z{s}", (LW, SK, 0.014), (0, y_bot + SK / 2, s * (LW / 2 - 0.007)), acc, bevel=0.008))
+        lid.append(box(f"lid_skirt_x{s}", (0.014, SK, LW - 0.02), (s * (LW / 2 - 0.007), y_bot + SK / 2, 0), acc,
+                       bevel=0.008))
+    lid.append(box("lid_lining", (LW - 0.03, 0.001, LW - 0.03), (0, y_top - 0.0205, 0), mat("Lining", "#fff3e6"),
+                   bevel=0, ink=0))
+    lid.append(box("lid_trim", (LW + 0.008, 0.012, LW + 0.008), (0, y_bot + 0.006, 0), accl, bevel=0.005, ink=0.004))
+    # raised rim round the top edge
+    RIM = 0.03
+    for s in (-1, 1):
+        lid.append(box(f"rim_z{s}", (LW, 0.018, RIM), (0, y_top + 0.009, s * (LW / 2 - RIM / 2)), acc, bevel=0.008))
+        lid.append(box(f"rim_x{s}", (RIM, 0.018, LW - 2 * RIM + 0.004), (s * (LW / 2 - RIM / 2), y_top + 0.009, 0), acc,
+                       bevel=0.008))
+    # quilted cushion: soft puffs in AccentLight with pearl buttons where they meet
+    RB = 0.064  # ribbon width
+    inner = LW / 2 - RIM
+    q0, q1 = RB / 2, inner
+    nq = 2
+    cell = (q1 - q0) / nq
+    k = 0
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            for i in range(nq):
+                for j in range(nq):
+                    cx = sx * (q0 + cell * (i + 0.5))
+                    cz = sz * (q0 + cell * (j + 0.5))
+                    lid.append(_ball(f"puff_{k}", 1, (cx, y_top + 0.002, cz), accl,
+                                     scale=(cell * 0.6, cell * 0.6, 0.019), ink=0.003, segs=28))
+                    k += 1
+            for i in range(nq + 1):
+                for j in range(nq + 1):
+                    if i in (0, nq) and j in (0, nq):
+                        continue
+                    if i == 0 or j == 0:
+                        continue
+                    bx_ = sx * (q0 + cell * i)
+                    bz_ = sz * (q0 + cell * j)
+                    if abs(bx_) > inner - 0.01 or abs(bz_) > inner - 0.01:
+                        continue
+                    lid.append(_ball(f"button_{k}_{i}_{j}", 0.0075, (bx_, y_top + 0.014, bz_), pearl, ink=0.002,
+                                     segs=14))
+    # brass corner caps on the lid
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            lid.append(box(f"lid_corner_{sx}_{sz}", (0.052, 0.05, 0.052),
+                           (sx * (LW / 2 - 0.02), y_top - 0.012, sz * (LW / 2 - 0.02)), brass(), bevel=0.014, ink=0.004))
+    # satin ribbon crossing the lid, tied in a full bow with a tag
+    TOPR = y_top + 0.019
+    e = LW / 2 + 0.0035
+    yb = y_bot + 0.004
+    lid.append(_ribbon("band_x", [(-e + 0.006, yb, 0), (-e, yb + 0.002, 0), (-e, TOPR, 0), (e, TOPR, 0),
+                                  (e, yb + 0.002, 0), (e - 0.006, yb, 0)], RB, rib, side=(0, 0, 1), thick=0.003))
+    lid.append(_ribbon("band_z", [(0, yb, -e + 0.006), (0, yb + 0.002, -e), (0, TOPR + 0.003, -e),
+                                  (0, TOPR + 0.003, e), (0, yb + 0.002, e), (0, yb, e - 0.006)], RB, rib,
+                       side=(1, 0, 0), thick=0.003))
+    lid += _bow("bow", (0, TOPR + 0.005, 0), 0.125, rib, ry=radians(-12), loops=4)
+    # kraft tag on a thread from the knot, lying on the quilt
+    tag_c = (0.15, y_top + 0.024, 0.15)
+    tag_out = [(-0.024, -0.03), (0.024, -0.03), (0.024, 0.02), (0.0, 0.034), (-0.024, 0.02)]
+    tag = prism("tag", [rot2(x, z, radians(40)) for x, z in tag_out], 0, 0.003, mat("Kraft", "#e6cfa8"), bevel=0.001,
+                ink=0.003)
+    tag.location = P(*tag_c)
+    tag.rotation_euler = (radians(-6), radians(4), 0)
+    lid.append(tag)
+    hx, hz = rot2(0, 0.022, radians(40))
+    lid.append(tube("tag_string", [(0.015, TOPR + 0.02, 0.01), (0.07, TOPR + 0.014, 0.07),
+                                   (tag_c[0] + hx * 0.92, tag_c[1] + 0.006, tag_c[2] + hz * 0.92)], 0.0014,
+                    mat("String", "#a66d48"), ink=0))
+    th = prism("tag_heart", _soft_heart(0.02, 24), 0, 0.0015, acc, bevel=0, ink=0)
+    th.location = P(tag_c[0] - hx * 0.25, tag_c[1] + 0.0035, tag_c[2] - hz * 0.25)
+    th.rotation_euler = (radians(-6), radians(4), radians(40))
+    lid.append(th)
+    attach(hinge, *lid)
     return 0.009
 
 
@@ -507,63 +597,589 @@ def attic_boxes():
 
 # ---------------------------------------------------------------- box styles (from the HoarderBox designs)
 
+def _v_add(a, b, k=1.0):
+    return tuple(x + k * y for x, y in zip(a, b))
+
+
+def _v_norm(a):
+    n = math.sqrt(sum(x * x for x in a)) or 1.0
+    return tuple(x / n for x in a)
+
+
+def _v_cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _v_dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _smooth(pts, n=6, closed=False):
+    """Catmull-Rom resampling of three.js points (n samples per segment)."""
+    pts = [tuple(p) for p in pts]
+    m = len(pts)
+    out = []
+    segs = m if closed else m - 1
+    for i in range(segs):
+        p0 = pts[(i - 1) % m] if closed or i > 0 else pts[0]
+        p1, p2 = pts[i], pts[(i + 1) % m]
+        p3 = pts[(i + 2) % m] if closed or i + 2 < m else pts[-1]
+        for k in range(n):
+            t = k / n
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+                             for a, b, c, d in zip(p0, p1, p2, p3)))
+    if not closed:
+        out.append(pts[-1])
+    return out
+
+
+def _ribbon(name, pts, width, m, side=None, normal=None, thick=0.003, notch=0.0, ink=0.003, closed=False):
+    """Flat satin ribbon swept through three.js points.
+
+    The ribbon's width lies along `side` (a vector, or a function of the point index), or, with `normal`,
+    perpendicular to it (a ribbon lying on a surface). `width` may be a function of u in [0, 1].
+    `notch` cuts a V into the end (ribbon tails)."""
+    n = len(pts)
+    wf = width if callable(width) else (lambda u: width)
+    rings = []
+    for i, p in enumerate(pts):
+        a = pts[(i - 1) % n] if closed or i > 0 else pts[i]
+        b = pts[(i + 1) % n] if closed or i < n - 1 else pts[i]
+        t = _v_norm(_v_add(b, a, -1))
+        if normal is not None:
+            nv = normal(i) if callable(normal) else normal
+            sd = _v_norm(_v_cross(nv, t))
+        else:
+            sv = side(i) if callable(side) else side
+            sd = _v_norm(_v_add(sv, t, -_v_dot(sv, t)))
+        nr = _v_norm(_v_cross(t, sd))
+        w = wf(i / max(n - 1, 1)) / 2
+        ring = []
+        for k, ws in enumerate((-1, 0, 1)):
+            c = _v_add(p, sd, ws * w)
+            if notch and not closed and i == n - 1 and ws == 0:
+                c = _v_add(c, t, -notch)
+            ring.append((_v_add(c, nr, thick / 2), _v_add(c, nr, -thick / 2)))
+        rings.append(ring)
+    me = bpy.data.meshes.new(name)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    bm = bmesh.new()
+    V = [[(bm.verts.new(P(*top)), bm.verts.new(P(*bot))) for top, bot in ring] for ring in rings]
+    loop = [(0, 0), (1, 0), (2, 0), (2, 1), (1, 1), (0, 1)]  # (across, top/bottom) round the cross-section
+    segs = n if closed else n - 1
+    for i in range(segs):
+        r0, r1 = V[i], V[(i + 1) % n]
+        for j in range(6):
+            a, b = loop[j], loop[(j + 1) % 6]
+            bm.faces.new((r0[a[0]][a[1]], r0[b[0]][b[1]], r1[b[0]][b[1]], r1[a[0]][a[1]]))
+    if not closed:
+        for r in (V[0], V[-1]):
+            bm.faces.new([r[a][b] for a, b in loop])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    return _finish(o, name, m, 0, 0, ink)
+
+
+def _bow(prefix, at, size, m, ry=0.0, loops=2, tails=((radians(125), 1.0), (radians(55), 0.85)), lift=0.0,
+         ink=0.003):
+    """A satin bow sitting on a horizontal surface at `at` (three.js), main loops along x (turned by ry).
+
+    `size` is the loop length from the knot (metres). `tails` lists (direction, length factor) of the tails,
+    which lie on the surface and end in a V notch; direction 90 degrees points to +z (the front).
+    `loops` 4 tucks a smaller pair of loops in behind the main ones. Returns the parts."""
+    x0, y0, z0 = at
+    W = size * 0.5  # ribbon width
+    parts = []
+
+    def place(lx, ly, lz):
+        ox, oz = rot2(lx, lz, ry)
+        return (x0 + ox, y0 + ly, z0 + oz)
+
+    def loop(tag, s, span, up, ang, y_off, wk=1.0):
+        pts, sides = [], []
+        N = 32
+        for i in range(N + 1):
+            a = 2 * math.pi * i / N
+            r = span * (1 - math.cos(a)) / 2
+            h = span * 0.58 * math.sin(a) * (1 - math.cos(a)) / 2 * (1.25 if a < math.pi else 0.8)
+            lx = s * (r * math.cos(up) - h * math.sin(up))
+            ly = r * math.sin(up) + h * math.cos(up)
+            cx, cz = rot2(lx, 0.0, ang)
+            pts.append(place(cx, ly + y_off, cz))
+            sx, sz = rot2(0, 1, ang + ry)
+            sides.append((sx, 0.0, sz))
+        parts.append(_ribbon(f"{prefix}_{tag}", pts, lambda u: W * wk * (0.3 + 0.7 * math.sin(math.pi * u) ** 0.6), m,
+                             side=lambda i: sides[i], thick=0.0028, ink=ink))
+
+    yk = size * 0.2 + lift
+    if loops >= 4:
+        for s in (-1, 1):
+            loop(f"loop_b_{s}", s, size * 0.78, radians(8), s * radians(34), yk - size * 0.02, 0.85)
+    for s in (-1, 1):
+        loop(f"loop_{s}", s, size, radians(20), 0.0, yk)
+    for j, (ang, k) in enumerate(tails):
+        L = size * 1.3 * k
+        pts = []
+        for i in range(8):
+            u = i / 7
+            ox, oz = rot2(L * u, 0.0, -ang)
+            wave = 0.07 * size * math.sin(u * math.pi * 1.3)
+            wx, wz = rot2(0, wave, -ang)
+            pts.append(place(ox + wx, 0.0016 + yk * 0.8 * max(0.0, 1 - u * 1.6) ** 2, oz + wz))
+        parts.append(_ribbon(f"{prefix}_tail_{j}", pts, lambda u: W * (0.75 + 0.2 * u), m, normal=(0, 1, 0),
+                             thick=0.0028, notch=W * 0.32, ink=ink))
+    parts.append(box(f"{prefix}_knot", (W * 0.62, W * 0.7, W * 1.04), place(0, yk, 0), m, bevel=W * 0.26, segs=3,
+                     ry=ry, ink=ink))
+    return parts
+
+
+def _scribble(name, p0, d, w, length, m, amp=0.0022, r=0.0011, waves=6):
+    """A wiggly pencil line: faint "handwriting" from p0 along unit d, wiggling along unit w."""
+    pts = []
+    N = waves * 4
+    for i in range(N + 1):
+        u = i / N
+        a = amp * (math.sin(u * waves * 2 * math.pi) * 0.8 + math.sin(u * waves * 5.3) * 0.35) * (0.6 + 0.4 * random.random())
+        pts.append(_v_add(_v_add(p0, d, u * length), w, a))
+    return tube(name, pts, r, m, ink=0)
+
+
+def _ring_prism(name, outer, inner, y0, h, m, bevel=0.004, ink=None):
+    """Hollow wall between two outlines (same point count, three.js x/z) from y0 up by h."""
+    me = bpy.data.meshes.new(name)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    bm = bmesh.new()
+    ob = [bm.verts.new(P(x, y0, z)) for x, z in outer]
+    ot = [bm.verts.new(P(x, y0 + h, z)) for x, z in outer]
+    ib = [bm.verts.new(P(x, y0, z)) for x, z in inner]
+    it = [bm.verts.new(P(x, y0 + h, z)) for x, z in inner]
+    n = len(outer)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((ob[i], ob[j], ot[j], ot[i]))
+        bm.faces.new((it[i], it[j], ib[j], ib[i]))
+        bm.faces.new((ot[i], ot[j], it[j], it[i]))
+        bm.faces.new((ib[i], ib[j], ob[j], ob[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    return _finish(o, name, m, bevel, 2, ink)
+
+
+def _resample(outline, step=None, n=None):
+    """Evenly spaced points along a closed x/z outline (every `step` metres, or `n` of them)."""
+    segs = list(zip(outline, outline[1:] + outline[:1]))
+    total = sum(math.dist(a, b) for a, b in segs)
+    n = n or max(3, int(total / step))
+    out, acc, k = [], 0.0, 0
+    for a, b in segs:
+        L = math.dist(a, b)
+        while k < n and k * total / n <= acc + L:
+            t = (k * total / n - acc) / L if L else 0
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            k += 1
+        acc += L
+    return out
+
+
+def _offset_outline(pts, d):
+    """Closed x/z outline pushed outward by d (inward when d < 0), keeping the point count."""
+    n = len(pts)
+
+    def area(ps):
+        return sum(ps[i][0] * ps[(i + 1) % n][1] - ps[(i + 1) % n][0] * ps[i][1] for i in range(n)) / 2
+
+    out = []
+    for i in range(n):
+        a, b = pts[i - 1], pts[(i + 1) % n]
+        tx, tz = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(tx, tz) or 1.0
+        out.append((pts[i][0] - tz / L * d, pts[i][1] + tx / L * d))
+    if (abs(area(out)) > abs(area(pts))) != (d > 0):
+        out = [(2 * p[0] - q[0], 2 * p[1] - q[1]) for p, q in zip(pts, out)]
+    return out
+
+
+def _soft_heart(width, n=96, offset=0.0):
+    """A plump, rounded heart outline (three.js x/z, point towards +z), `width` wide, grown outward by
+    `offset` metres. Built from two lobes and a rounded tip with a filleted cleft, so offsets stay smooth."""
+    lobe, lx, lz, tip, tz, fillet = 0.265, 0.235, -0.115, 0.05, 0.37, 0.09
+
+    def caps(px, pz, ax, az, r1, bx, bz, r2):
+        hx, hz = bx - ax, bz - az
+        h = math.hypot(hx, hz)
+        qx, qz = px - ax, pz - az
+        ly = (qx * hx + qz * hz) / h
+        lxp = abs(-qx * hz + qz * hx) / h
+        b = (r1 - r2) / h
+        a = math.sqrt(1 - b * b)
+        k = -b * lxp + a * ly
+        if k < 0:
+            return math.hypot(lxp, ly) - r1
+        if k > a * h:
+            return math.hypot(lxp, ly - h) - r2
+        return lxp * a + ly * b - r1
+
+    def sdf(x, z):
+        d1 = caps(x, z, -lx, lz, lobe, 0, tz, tip)
+        d2 = caps(x, z, lx, lz, lobe, 0, tz, tip)
+        hh = max(fillet - abs(d1 - d2), 0) / fillet
+        return min(d1, d2) - hh * hh * fillet * 0.25
+
+    k = width / (2 * (lx + lobe))
+    lev, cz = offset / k, 0.05
+    raw = []
+    for i in range(480):
+        t = 2 * math.pi * i / 480
+        dx, dz = math.sin(t), -math.cos(t)
+        lo, hi = 0.0, 1.5
+        for _ in range(32):
+            m = (lo + hi) / 2
+            if sdf(m * dx, cz + m * dz) < lev:
+                lo = m
+            else:
+                hi = m
+        raw.append((lo * dx, cz + lo * dz))
+    zmid = (lz - lobe + tz + tip) / 2
+    return [(x * k, (z - zmid) * k) for x, z in _resample(raw, n=n)]
+
+
+def _crumple(name, w, d, y, m, amp=0.012, edge_rise=0.02, peaks=(), nx=22, nz=16):
+    """Crumpled tissue sheet (three.js), centred on x/z at height y, edges tucked up against the walls."""
+    me = bpy.data.meshes.new(name)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    bm = bmesh.new()
+    ph = [random.uniform(0, 6.28) for _ in range(6)]
+    grid = []
+    for i in range(nx + 1):
+        row = []
+        for j in range(nz + 1):
+            u, v = i / nx, j / nz
+            x, z = (u - 0.5) * w, (v - 0.5) * d
+            e = max(abs(u - 0.5), abs(v - 0.5)) * 2
+            hy = y + edge_rise * e ** 3
+            hy += amp * (0.55 * math.sin(u * 9 + ph[0]) * math.sin(v * 7 + ph[1]) + 0.3 * math.sin(u * 17 + v * 11 + ph[2])
+                         + 0.25 * math.sin(u * 23 - v * 19 + ph[3]))
+            for px, pz, ph_, pr in peaks:
+                hy += ph_ * max(0.0, 1 - math.hypot(x - px, z - pz) / pr) ** 2
+            row.append(bm.verts.new(P(x, hy, z)))
+        grid.append(row)
+    for i in range(nx):
+        for j in range(nz):
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    o = _finish(o, name, m, 0, 0, 0)
+    sol = o.modifiers.new("thick", "SOLIDIFY")
+    sol.thickness = 0.002
+    return o
+
+
+def _polaroid(name, at, ry, paper, photo, w=0.11, tilt=(0.0, 0.0)):
+    """A little polaroid lying (almost) flat: white card with a coloured picture, slightly off-centre."""
+    x, y, z = at
+    rx, rz = tilt
+    card = box(name, (w, 0.004, w * 1.18), (x, y, z), paper, bevel=0.0015, rot=(rx, rz, ry), ink=0.003)
+    ox, oz = rot2(0, -w * 0.1, ry)
+    pic = box(f"{name}_pic", (w * 0.84, 0.0012, w * 0.84), (x + ox, y + 0.003, z + oz), photo,
+              bevel=0, rot=(rx, rz, ry), ink=0)
+    return [card, pic]
+
+
 def heart_box():
-    """Pink heart box with a little gold lock; the lid lifts on lid_pivot."""
-    acc, accl = mat("Accent", "#f4a6b8"), mat("AccentLight", "#ffc9d6")
-    out = heart_outline(0.46)
-    depth = max(z for _, z in out) - min(z for _, z in out)
-    prism("base", out, 0, 0.16, acc, bevel=0.012)
-    prism("lining", heart_outline(0.4), 0.16, 0.004, mat("Lining", "#fff3e6"), bevel=0, ink=0)
-    box("letter", (0.14, 0.008, 0.1), (-0.04, 0.168, 0.0), mat("Paper", "#fffdf7"), bevel=0.002, ry=0.3, ink=0.003)
-    cyl("seal", 0.018, 0.006, (-0.03, 0.175, 0.01), mat("Wax", "#c2364f"), bevel=0.002, ink=0)
+    """Plump heart box: hollow, with a quilted-pearl lid edge, an embossed stitched heart, a little satin bow
+    and a gold lock at the point. The lid lifts on lid_pivot (back of the lid, at the lobes)."""
+    acc, accl = mat("Accent", "#f4a6b8"), mat("AccentLight", "#fad3dc")
+    lining, paper = mat("Lining", "#fff3e6"), mat("Paper", "#fffdf7")
+    pearl, rib = mat("Pearl", "#fff8f0"), mat("Ribbon", "#fffaf5")
+    N = 72
+    HB = 0.15  # base wall height
+    CORE = 0.4  # every outline is this heart grown outward, so the walls stay an even thickness
+
+    def off(d):
+        return _soft_heart(CORE, N, d + 0.03)
+
+    out = off(0)
     front = max(z for _, z in out)
-    box("hasp", (0.05, 0.06, 0.012), (0, 0.12, front - 0.01), brass(), bevel=0.004, ink=0.004)
-    box("lock", (0.05, 0.045, 0.02), (0, 0.07, front + 0.004), brass(), bevel=0.006, ink=0.004)
-    torus("shackle", 0.016, 0.005, (0, 0.1, front + 0.004), brass(), rot=(radians(90), 0, 0), ink=0)
-    hinge = pivot("lid_pivot", (0, 0.16, -depth / 2 + 0.03))
-    lid = prism("lid", heart_outline(0.48), 0.16, 0.07, acc, bevel=0.02)
-    rim = prism("lid_rim", heart_outline(0.485), 0.16, 0.012, accl, bevel=0.004, ink=0)
-    attach(hinge, lid, rim)
+    _ring_prism("base", out, off(-0.016), 0, HB, acc, bevel=0.003)
+    prism("floor", off(-0.01), 0, 0.016, acc, bevel=0.003)
+    prism("lining", off(-0.017), 0.016, 0.004, lining, bevel=0, ink=0)
+    _ring_prism("plinth", off(0.007), off(-0.004), 0, 0.022, accl, bevel=0.003)
+    # pearls round the foot of the box, just above the plinth
+    for i, (x, z) in enumerate(_resample(_soft_heart(CORE, 240, 0.033), 0.021)):
+        _ball(f"pearl_{i}", 0.0062, (x, 0.032, z), pearl, ink=0, segs=12)
+
+    # inside: a folded letter with a seal, a tiny photo and a pressed rose
+    box("letter", (0.13, 0.006, 0.095), (-0.05, 0.025, 0.0), paper, bevel=0.002, ry=0.32, ink=0.003)
+    for k in range(3):
+        _scribble(f"letter_line_{k}", (-0.095 + 0.0, 0.0285, -0.028 + k * 0.016 + 0.015 * 0.32 * 0),
+                  (math.cos(0.32), 0, -math.sin(0.32)), (0, 0, 1), 0.075 - k * 0.012, mat("Pencil", "#a898b8"),
+                  amp=0.0016, r=0.0009)
+    cyl("seal", 0.016, 0.006, (-0.03, 0.03, 0.03), mat("Wax", "#c2364f"), bevel=0.002, ink=0)
+    _polaroid("photo", (0.07, 0.027, -0.02), -0.35, paper, mat("PhotoSky", "#8ecbff"), w=0.085)
+    rose = mat("Rose", "#e86a85")
+    for i, (dx, dz, r) in enumerate([(0, 0, 0.014), (0.01, 0.006, 0.011), (-0.009, 0.007, 0.011), (0.002, -0.011, 0.011)]):
+        _ball(f"rose_{i}", r, (0.06 + dx, 0.035, 0.075 + dz), rose, scale=(1, 1, 0.75), ink=0.003, segs=16)
+    tube("rose_stem", [(0.055, 0.03, 0.09), (0.03, 0.028, 0.12), (0.005, 0.027, 0.135)], 0.0022,
+         mat("Leaf", "#6cc57c"), ink=0)
+    _ball("rose_leaf", 1, (0.028, 0.029, 0.113), mat("Leaf", "#6cc57c"), scale=(0.012, 0.006, 0.0025),
+          rot=(0, 0, radians(-35)), ink=0.002, segs=16)
+
+    # gold lock at the point of the heart (on the base: it stays when the lid opens)
+    box("hasp", (0.044, 0.05, 0.01), (0, 0.118, front - 0.006), brass(), bevel=0.004, ink=0.004)
+    box("lock", (0.05, 0.044, 0.02), (0, 0.075, front + 0.006), brass(), bevel=0.007, ink=0.004)
+    torus("shackle", 0.016, 0.0048, (0, 0.1, front + 0.006), brass(), rot=(radians(90), 0, 0), ink=0)
+    lockh = _soft_heart(0.022, 32)
+    kh = prism("keyhole", lockh, 0, 0.003, mat("BrassDark", "#a8762e"), bevel=0, ink=0)
+    kh.rotation_euler = (radians(90), 0, 0)
+    kh.location = P(0, 0.073, front + 0.0155)
+
+    # lid: overhanging heart with a pillowy top, embossed stitched heart and a satin bow
+    lid_out = off(0.014)
+    back = min(z for _, z in lid_out)
+    YL = HB + 0.003
+    hinge = pivot("lid_pivot", (0, YL - 0.03, back))
+    lid_wall = _ring_prism("lid_skirt", lid_out, off(0.004), YL - 0.03, 0.05, acc, bevel=0.003)
+    lid_top = prism("lid", lid_out, YL + 0.006, 0.04, acc, bevel=0.016)
+    pillow = prism("lid_pillow", off(-0.022), YL + 0.034, 0.02, accl, bevel=0.012, ink=0.004)
+    lid_rim = _ring_prism("lid_rim", off(0.019), off(0.009), YL - 0.034, 0.014, accl, bevel=0.003, ink=0.004)
+    emb_y = YL + 0.06
+    emb = prism("emboss", [(x, z + 0.025) for x, z in _soft_heart(0.13, 48)], emb_y - 0.004, 0.008, acc, bevel=0.003,
+                ink=0.003)
+    stitch_m = mat("Stitch", "#fffaf5")
+    stitches = []
+    sp = _resample([(x, z + 0.025) for x, z in _soft_heart(0.13, 160, 0.02)], 0.012)
+    for i, (x, z) in enumerate(sp):
+        nx_, nz_ = sp[(i + 1) % len(sp)]
+        ang = math.atan2(nx_ - x, nz_ - z)
+        stitches.append(box(f"stitch_{i}", (0.0026, 0.002, 0.0065), (x, emb_y + 0.0002, z), stitch_m, bevel=0, ry=ang,
+                            ink=0))
+    bow = _bow("bow", (-0.1, emb_y + 0.0, -0.07), 0.042, rib, ry=radians(-20))
+    attach(hinge, lid_wall, lid_top, pillow, lid_rim, emb, *stitches, *bow)
     return 0.01
 
 
 def shoebox():
-    """Kraft shoebox with a band of tape over the lid."""
-    kraft, tape = mat("Kraft", "#c9a27a"), mat("Tape", "#efe3c8")
-    W, D, H, T = 0.52, 0.34, 0.2, 0.014
-    box("bottom", (W, T, D), (0, T / 2, 0), kraft, bevel=0.004)
+    """Keepsake shoebox in the memory's colour: polka-dot lid with an overhanging rim, a satin ribbon tied
+    in a bow, a handwritten label and a paper tag; crumpled tissue with photos and letters inside."""
+    acc, accl = mat("Accent", "#ffd56b"), mat("AccentLight", "#ffeab5")
+    paper, rib = mat("Paper", "#fffdf7"), mat("Ribbon", "#fffaf5")
+    pencil = mat("Pencil", "#a898b8")
+    W, D, H, T = 0.5, 0.32, 0.2, 0.012
+    box("bottom", (W, T, D), (0, T / 2, 0), acc, bevel=0.004)
     for s_ in (-1, 1):
-        box(f"wall_z{s_}", (W, H, T), (0, H / 2, s_ * (D / 2 - T / 2)), kraft, bevel=0.004)
-        box(f"wall_x{s_}", (T, H, D - 2 * T), (s_ * (W / 2 - T / 2), H / 2, 0), kraft, bevel=0.004)
-    box("tissue", (W - 0.05, 0.04, D - 0.05), (0, H - 0.05, 0), mat("Tissue", "#fff6fa"), bevel=0.02, ink=0)
-    for i, (x, ry) in enumerate([(-0.1, 0.25), (0.08, -0.18)]):
-        box(f"photo_{i}", (0.12, 0.006, 0.14), (x, H - 0.026, 0.01), mat("Paper", "#fffdf7"), bevel=0.002, ry=ry, ink=0.003)
-        box(f"pic_{i}", (0.1, 0.002, 0.1), (x, H - 0.022, 0.0), mat("Accent", "#f4a6b8"), bevel=0, ry=ry, ink=0)
-    hinge = pivot("lid_pivot", (0, H, -D / 2))
-    lid = box("lid", (W + 0.022, 0.05, D + 0.022), (0, H + 0.015, 0), kraft, bevel=0.006)
-    band = box("tape", (W + 0.026, 0.052, 0.07), (0, H + 0.015, 0.05), tape, bevel=0.002, ink=0)
-    attach(hinge, lid, band)
+        box(f"wall_z{s_}", (W, H, T), (0, H / 2, s_ * (D / 2 - T / 2)), acc, bevel=0.004)
+        box(f"wall_x{s_}", (T, H, D - 2 * T + 0.001), (s_ * (W / 2 - T / 2), H / 2, 0), acc, bevel=0.004)
+    # a soft stripe printed round the foot of the box
+    for s_ in (-1, 1):
+        box(f"stripe_z{s_}", (W + 0.002, 0.016, 0.002), (0, 0.03, s_ * (D / 2 + 0.0005)), accl, bevel=0, ink=0)
+        box(f"stripe_x{s_}", (0.002, 0.016, D + 0.002), (s_ * (W / 2 + 0.0005), 0.03, 0), accl, bevel=0, ink=0)
+    # end label on the front of the box
+    box("end_label", (0.13, 0.062, 0.003), (-0.12, 0.095, D / 2 + 0.0015), paper, bevel=0.0012, ink=0.003)
+    for k in range(3):
+        _scribble(f"end_line_{k}", (-0.175, 0.112 - k * 0.016, D / 2 + 0.0035), (1, 0, 0), (0, 1, 0),
+                  0.1 - k * 0.025, pencil, amp=0.0018, r=0.001)
+
+    # inside: crumpled tissue, two polaroids, a letter and a ticket
+    IW, ID = W - 2 * T, D - 2 * T
+    _crumple("tissue", IW - 0.004, ID - 0.004, H - 0.062, mat("Tissue", "#f8cddb"), amp=0.011, edge_rise=0.036,
+             peaks=[(-0.2, -0.12, 0.012, 0.07), (0.21, 0.11, 0.012, 0.06), (0.2, -0.12, 0.01, 0.05)])
+    _polaroid("photo_0", (-0.11, H - 0.052, 0.01), 0.28, paper, mat("PhotoSky", "#8ecbff"), w=0.1,
+              tilt=(radians(-4), radians(3)))
+    _polaroid("photo_1", (0.0, H - 0.046, -0.04), -0.2, paper, mat("PhotoRose", "#ffb3c1"), w=0.095,
+              tilt=(radians(5), 0))
+    box("envelope", (0.15, 0.008, 0.095), (0.12, H - 0.05, 0.03), mat("Envelope", "#ffe7a8"), bevel=0.003,
+        rot=(radians(-3), radians(4), -0.15), ink=0.003)
+    cyl("wax_seal", 0.012, 0.005, (0.12, H - 0.043, 0.025), mat("Wax", "#e0475f"), bevel=0.002, ink=0)
+    box("ticket", (0.09, 0.003, 0.035), (-0.02, H - 0.043, 0.09), mat("Ticket", "#c9e7c3"), bevel=0.001,
+        rot=(0, 0, 0.5), ink=0.003)
+
+    # lid: overhanging top plate over a skirt, hinged on its back bottom edge
+    LW, LD, SK = W + 0.028, D + 0.028, 0.05
+    top_y = H + 0.001
+    hinge = pivot("lid_pivot", (0, H - SK + 0.012, -LD / 2))
+    lid = [box("lid", (LW + 0.014, 0.016, LD + 0.014), (0, top_y + 0.008, 0), acc, bevel=0.006)]
+    for s_ in (-1, 1):
+        lid.append(box(f"skirt_z{s_}", (LW, SK, 0.01), (0, top_y + 0.012 - SK / 2, s_ * (LD / 2 - 0.005)), acc,
+                       bevel=0.003))
+        lid.append(box(f"skirt_x{s_}", (0.01, SK, LD - 0.02), (s_ * (LW / 2 - 0.005), top_y + 0.012 - SK / 2, 0),
+                       acc, bevel=0.003))
+    lid.append(box("lid_lining", (LW - 0.024, 0.001, LD - 0.024), (0, top_y - 0.0004, 0), mat("Lining", "#fff3e6"),
+                   bevel=0, ink=0))
+    TOP = top_y + 0.016
+    # ribbon: two bands crossing off-centre, tied in a bow where they meet
+    BX, BZ, RW = 0.125, -0.01, 0.036
+    e = LW / 2 + 0.007
+    f = LD / 2 + 0.007
+    yb = top_y + 0.012 - SK + 0.003
+    band_x = [(-e + 0.0055, yb, BZ), (-e, top_y + 0.001, BZ), (-e, TOP + 0.0015, BZ),
+              (e, TOP + 0.0015, BZ), (e, top_y + 0.001, BZ), (e - 0.0055, yb, BZ)]
+    band_z = [(BX, yb, -f + 0.0055), (BX, top_y + 0.001, -f), (BX, TOP + 0.0035, -f),
+              (BX, TOP + 0.0035, f), (BX, top_y + 0.001, f), (BX, yb, f - 0.0055)]
+    lid.append(_ribbon("band_x", band_x, RW, rib, side=(0, 0, 1), thick=0.0025))
+    lid.append(_ribbon("band_z", band_z, RW, rib, side=(1, 0, 0), thick=0.0025))
+    lid += _bow("bow", (BX, TOP + 0.004, BZ), 0.072, rib, ry=radians(-8))
+    # polka dots in AccentLight, kept clear of the ribbon, the label and the bow
+    lx0, lz0, lw_, ld_ = -0.12, 0.075, 0.16, 0.085  # label on the lid
+    k = 0
+    sx, sz = 0.052, 0.05
+    for i in range(-6, 7):
+        for j in range(-4, 5):
+            x = i * sx + (sx / 2 if j % 2 else 0)
+            z = j * sz
+            if abs(x) > LW / 2 - 0.02 or abs(z) > LD / 2 - 0.02:
+                continue
+            if abs(x - BX) < RW / 2 + 0.016 or abs(z - BZ) < RW / 2 + 0.016:
+                continue
+            if abs(x - lx0) < lw_ / 2 + 0.016 and abs(z - lz0) < ld_ / 2 + 0.016:
+                continue
+            lid.append(cyl(f"dot_{k}", 0.0105, 0.002, (x, TOP + 0.0006, z), accl, verts=20, bevel=0, ink=0))
+            k += 1
+    for s_ in (-1, 1):  # a row of dots on the long skirts too
+        for i in range(-4, 5):
+            x = i * 0.056 + 0.028
+            if abs(x - BX) < RW / 2 + 0.014 or abs(x) > LW / 2 - 0.02:
+                continue
+            lid.append(cyl(f"skirt_dot_{s_}_{i}", 0.0085, 0.002, (x, top_y + 0.012 - SK / 2, s_ * (LD / 2 + 0.0006)),
+                           accl, verts=20, bevel=0, rot=(radians(90), 0, 0), ink=0))
+    # label plate with a printed frame and handwriting
+    lid.append(box("label", (lw_, 0.003, ld_), (lx0, TOP + 0.0015, lz0), paper, bevel=0.0012, ink=0.003))
+    lid.append(box("label_frame", (lw_ - 0.012, 0.001, ld_ - 0.012), (lx0, TOP + 0.0028, lz0), accl, bevel=0, ink=0))
+    lid.append(box("label_inner", (lw_ - 0.018, 0.0012, ld_ - 0.018), (lx0, TOP + 0.0032, lz0), paper, bevel=0, ink=0))
+    for k in range(3):
+        lid.append(_scribble(f"label_line_{k}", (lx0 - 0.058, TOP + 0.0042, lz0 - 0.022 + k * 0.021), (1, 0, 0),
+                             (0, 0, 1), 0.11 - k * 0.03, pencil, amp=0.0022, r=0.0011))
+    # paper tag hanging off the front of the ribbon on a thread
+    tx, ty, tz = BX + 0.045, top_y - 0.058, f + 0.006
+    string = mat("String", "#a66d48")
+    lid.append(tube("tag_string", [(BX + 0.006, TOP + 0.003, f - 0.012), (BX + 0.016, top_y + 0.004, f + 0.006),
+                                   (tx - 0.004, ty + 0.034, tz + 0.001)], 0.0013, string, ink=0))
+    tag_out = [(-0.022, -0.03), (0.022, -0.03), (0.022, 0.022), (0.0, 0.036), (-0.022, 0.022)]
+    tag = prism("tag", tag_out, 0, 0.003, mat("Kraft", "#e6cfa8"), bevel=0.001, ink=0.003)
+    tag.rotation_euler = (radians(90), radians(-12), 0)
+    tag.location = P(tx, ty, tz)
+    lid.append(tag)
+    eye = cyl("tag_eyelet", 0.0045, 0.002, (tx - 0.006, ty + 0.025, tz + 0.0026), accl, verts=16, bevel=0,
+              rot=(radians(90), 0, 0), ink=0)
+    lid.append(eye)
+    for k in range(2):
+        lid.append(_scribble(f"tag_line_{k}", (tx - 0.014 + 0.004 * k, ty + 0.006 - k * 0.012, tz + 0.0032),
+                             (math.cos(radians(12)), -math.sin(radians(12)), 0), (0, 1, 0), 0.026 - 0.006 * k, pencil,
+                             amp=0.0014, r=0.0009, waves=4))
+    heart = prism("tag_heart", _soft_heart(0.012, 24), 0, 0.0015, acc, bevel=0, ink=0)
+    heart.rotation_euler = (radians(90), radians(-12), 0)
+    heart.location = P(tx + 0.009, ty - 0.018, tz + 0.0032)
+    lid.append(heart)
+    attach(hinge, *lid)
     return 0.009
 
 
 def biscuit_tin():
-    """Round blue biscuit tin full of letters; the lid tips back on lid_pivot."""
-    acc, accl = mat("Accent", "#5d8fd8"), mat("AccentLight", "#9ec0ee")
-    tin = mat("TinInside", "#c9ced6")
-    R, H = 0.24, 0.15
-    cyl("body", R, H, (0, H / 2, 0), acc, verts=56, bevel=0.01)
-    cyl("inside", R - 0.014, 0.004, (0, H + 0.001, 0), tin, verts=56, bevel=0, ink=0)
-    torus("rim", R - 0.004, 0.006, (0, H, 0), tin, ink=0)
-    paper = mat("Paper", "#fffdf7")
-    for i in range(3):
-        box(f"letter_{i}", (0.2, 0.008, 0.13), (0.02 * i - 0.02, H + 0.006 + i * 0.009, 0.01 * i), paper,
-            bevel=0.002, ry=0.4 - i * 0.35, ink=0.003)
-    cyl("seal", 0.018, 0.006, (0.04, H + 0.03, 0.03), mat("Wax", "#c2364f"), bevel=0.002, ink=0)
-    hinge = pivot("lid_pivot", (0, H, -R))
-    lid = cyl("lid", R + 0.01, 0.05, (0, H + 0.02, 0), acc, verts=56, bevel=0.012)
-    ring = torus("lid_ring", R - 0.06, 0.008, (0, H + 0.047, 0), accl, ink=0)
-    disc = cyl("lid_disc", R - 0.1, 0.004, (0, H + 0.046, 0), accl, verts=48, bevel=0, ink=0)
-    attach(hinge, lid, ring, disc)
+    """Round biscuit tin full of letters: rolled rims, a dotted band with a paper label, and an embossed
+    flower on the lid. The lid tips back on lid_pivot (back of the lid's skirt)."""
+    acc, accl = mat("Accent", "#5d8fd8"), mat("AccentLight", "#aec7ec")
+    tin, paper = mat("Metal", "#c9ced6"), mat("Paper", "#fffdf7")
+    cream = mat("Cream", "#fff4e2")
+    R, H = 0.235, 0.14
+    _lathe("body", [(0, 0.004), (R - 0.01, 0.0), (R - 0.002, 0.004), (R, 0.012), (R, H), (R - 0.006, H),
+                    (R - 0.006, 0.014), (0, 0.014)], acc, steps=64)
+    torus("foot_roll", R - 0.001, 0.0065, (0, 0.009, 0), accl, ink=0.004)
+    _lathe("tin_liner", [(R - 0.0064, 0.0142), (R - 0.0064, H - 0.002), (R - 0.0074, H - 0.002), (R - 0.0074, 0.0142)],
+           tin, steps=64)["ink"] = 0
+    cyl("tin_floor", R - 0.007, 0.001, (0, 0.0145, 0), tin, verts=64, bevel=0, ink=0)
+    torus("neck_roll", R - 0.002, 0.004, (0, H - 0.004, 0), tin, ink=0)
+    # printed band with cream dots and a label
+    _lathe("band", [(R + 0.0015, 0.035), (R + 0.0025, 0.038), (R + 0.0025, 0.098), (R + 0.0015, 0.101),
+                    (R - 0.002, 0.101), (R - 0.002, 0.035)], accl, steps=64)
+    n_dots = 30
+    for i in range(n_dots):
+        a = 2 * math.pi * (i + 0.5) / n_dots
+        if abs(math.atan2(math.sin(a), math.cos(a))) < 0.36:  # leave room for the label at the front
+            continue
+        for row, yy in enumerate((0.052, 0.082)):
+            aa = a + (math.pi / n_dots if row else 0)
+            x, z = (R + 0.0028) * math.sin(aa), (R + 0.0028) * math.cos(aa)
+            _ball(f"band_dot_{i}_{row}", 1, (x, yy, z), cream, scale=(0.0065, 0.0016, 0.0065),
+                  rot=(0, 0, aa), ink=0, segs=14)
+    box("label", (0.13, 0.054, 0.004), (0, 0.068, R + 0.006), paper, bevel=0.0015, ink=0.003)
+    box("label_frame", (0.118, 0.042, 0.001), (0, 0.068, R + 0.0082), accl, bevel=0, ink=0)
+    box("label_inner", (0.112, 0.036, 0.0012), (0, 0.068, R + 0.0088), paper, bevel=0, ink=0)
+    pencil = mat("Pencil", "#a898b8")
+    _scribble("label_line_0", (-0.04, 0.074, R + 0.0098), (1, 0, 0), (0, 1, 0), 0.08, pencil, amp=0.0026, r=0.0012,
+              waves=7)
+    _scribble("label_line_1", (-0.025, 0.06, R + 0.0098), (1, 0, 0), (0, 1, 0), 0.05, pencil, amp=0.0016, r=0.0009,
+              waves=4)
+
+    # inside: a bundle of letters tied with string, plus loose ones and a photo
+    env, env2 = mat("Envelope", "#ffe7a8"), mat("EnvelopeBlue", "#dbe9ff")
+    for i in range(4):
+        box(f"bundle_{i}", (0.17, 0.008, 0.11), (-0.04, 0.02 + i * 0.009, -0.02), [paper, env, env2, paper][i],
+            bevel=0.002, ry=0.25 + 0.05 * (i % 2 - 0.5), ink=0.003)
+    string = mat("String", "#a66d48")
+    bx, bz, bry, ytop = -0.04, -0.02, 0.25, 0.0535
+    for k, (ux, uz, half) in enumerate(((1, 0, 0.087), (0, 1, 0.057))):
+        pts = []
+        for sgn, yy in ((-1, 0.022), (-1, ytop), (1, ytop), (1, 0.022)):
+            ox, oz = rot2(ux * sgn * half, uz * sgn * half, bry)
+            pts.append((bx + ox, yy, bz + oz))
+        tube(f"twine_{k}", pts, 0.0018, string, ink=0)
+    for s in (-1, 1):
+        torus(f"twine_bow_{s}", 0.01, 0.0018, (-0.04 + s * 0.009, 0.057, -0.02), string,
+              rot=(radians(80), 0, radians(25 * s)), ink=0)
+    box("letter_loose", (0.15, 0.006, 0.1), (0.1, 0.03, 0.08), paper, bevel=0.002, rot=(radians(-14), 0, -0.6),
+        ink=0.003)
+    cyl("seal", 0.014, 0.005, (0.1, 0.038, 0.082), mat("Wax", "#c2364f"), bevel=0.002, ink=0)
+    _polaroid("photo", (0.08, 0.026, -0.1), 0.5, paper, mat("PhotoSky", "#8ecbff"), w=0.09, tilt=(radians(4), 0))
+
+    # lid: domed top with a rolled edge, an embossed ring and a flower in the middle
+    LR = R + 0.012
+    y0 = H - 0.032
+    hinge = pivot("lid_pivot", (0, y0, -LR))
+    lid = _lathe("lid", [(0, H + 0.008), (R + 0.003, H + 0.008), (R + 0.003, y0), (LR, y0), (LR, H + 0.016),
+                         (LR - 0.006, H + 0.03), (LR - 0.02, H + 0.036), (R - 0.05, H + 0.04), (R - 0.052, H + 0.046),
+                         (R - 0.058, H + 0.048), (R - 0.064, H + 0.046), (R - 0.066, H + 0.042), (0.06, H + 0.044),
+                         (0, H + 0.045)], acc, steps=64)
+    roll = torus("lid_roll", LR - 0.001, 0.006, (0, y0 + 0.002, 0), accl, ink=0.004)
+    stripe = torus("lid_stripe", LR + 0.0003, 0.0022, (0, y0 + 0.026, 0), cream, ink=0)
+    under = cyl("lid_under", R + 0.002, 0.001, (0, H + 0.0072, 0), tin, verts=64, bevel=0, ink=0)
+    disc = cyl("lid_disc", R - 0.075, 0.006, (0, H + 0.046, 0), accl, verts=56, bevel=0.003, ink=0.003)
+    parts = [lid, roll, stripe, under, disc]
+    YF = H + 0.05
+    for i in range(6):  # embossed flower
+        a = i * math.pi / 3
+        parts.append(_ball(f"petal_{i}", 1, (0.04 * math.sin(a), YF, 0.04 * math.cos(a)), cream,
+                           scale=(0.022, 0.032, 0.006), rot=(0, 0, a), ink=0.003, segs=20))
+    parts.append(_ball("flower_heart", 0.019, (0, YF + 0.002, 0), mat("Honey", "#ffc95c"), scale=(1, 1, 0.45),
+                       ink=0.003, segs=20))
+    for i in range(24):  # beaded ring of little dots round the disc
+        a = 2 * math.pi * i / 24
+        parts.append(_ball(f"lid_bead_{i}", 0.0042, ((R - 0.09) * math.sin(a), H + 0.049, (R - 0.09) * math.cos(a)),
+                           cream, scale=(1, 1, 0.6), ink=0, segs=10))
+    for i in range(12):  # tiny leaves between the petals
+        a = i * math.pi / 6 + math.pi / 6
+        if i % 2:
+            continue
+        parts.append(_ball(f"leaf_{i}", 1, (0.068 * math.sin(a), H + 0.0495, 0.068 * math.cos(a)),
+                           mat("Leaf", "#6cc57c"), scale=(0.008, 0.016, 0.0025), rot=(0, 0, a), ink=0.002, segs=12))
+    attach(hinge, *parts)
     return 0.009
 
 
@@ -1058,6 +1674,108 @@ def memory_jar():
     return 0.006
 
 
+# ---------------------------------------------------------------- songbird (the window visitor)
+
+def _teardrop(name, at, length, height, thick, m, rot=(0, 0, 0), tip=0.75, ink=None, segs=24):
+    """Flattened teardrop (three.js `at`): round at the front (+z), drawn out to a point at the back (-z).
+    `rot` is a Blender Euler applied after shaping (x tips the back up/down, z yaws)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=segs, ring_count=segs // 2, location=(0, 0, 0))
+    o = bpy.context.active_object
+    for v in o.data.vertices:
+        x, y, z = v.co  # Blender: +y is three.js -z, i.e. the back
+        if y > 0:
+            k = 1 - tip * y ** 1.6
+            v.co = (x * k, y * 1.35, z * k)
+    o = _finish(o, name, m, 0, 0, ink, (thick / 2, length / 2.35, height / 2))
+    o.rotation_euler = rot
+    o.location = P(*at)
+    return o
+
+
+def songbird():
+    """Round toon robin, ~0.16 m beak-to-tail, standing on the origin (its feet) and facing +z.
+
+    Pivots the site animates (all under body_pivot except the legs):
+      body_pivot   (0, 0.022, 0)        hips: rotation.x + leans forward (peck), bob with position.y
+      head_pivot   (0, 0.082, 0.016)    neck: rotation.y turns, rotation.z tilts, rotation.x + nods down
+      wing_l_pivot (-0.03, 0.08, 0.012) shoulder, -x side: rotation.z NEGATIVE lifts the wing up and out
+      wing_r_pivot (0.03, 0.08, 0.012)  shoulder, +x side: rotation.z POSITIVE lifts the wing up and out
+      tail_pivot   (0, 0.052, -0.04)    tail root: rotation.x POSITIVE flicks the tail up
+    "_l" is the -x side (viewer's left when the bird faces the camera), as for Mochi.
+    """
+    feather, feather_d = mat("Feather", "#9c6b4e"), mat("FeatherDark", "#7a5240")
+    breast, belly = mat("Breast", "#ef7d57"), mat("Belly", "#fff1de")
+    eye_m, shine = mat("Eye", "#1e1626"), mat("EyeShine", "#ffffff")
+    beak_m, leg_m = mat("Beak", "#f2b04a"), mat("Leg", "#c98d55")
+
+    # legs and feet stay on the root
+    legs = []
+    for s in (-1, 1):
+        x = s * 0.013
+        legs.append(tube(f"leg_{s}", [(x, 0.026, -0.002), (x, 0.012, 0.0), (x, 0.003, 0.002)], 0.0026, leg_m,
+                         ink=0.002))
+        for k, ang in enumerate((-30, 0, 30)):
+            a = radians(ang + s * 6)
+            legs.append(tube(f"toe_{s}_{k}", [(x, 0.0025, 0.002), (x + 0.013 * math.sin(a), 0.002, 0.002 + 0.013 * math.cos(a))],
+                             0.0019, leg_m, ink=0.0015))
+        legs.append(tube(f"toe_back_{s}", [(x, 0.0025, 0.002), (x, 0.002, -0.009)], 0.0019, leg_m, ink=0.0015))
+
+    # body: a plump egg, chest up, with an orange breast and cream belly
+    body = _ball("body", 1, (0, 0.058, -0.004), feather, scale=(0.041, 0.054, 0.044),
+                 rot=(radians(-18), 0, 0), segs=36)
+    chest = _ball("breast", 1, (0, 0.064, 0.02), breast, scale=(0.034, 0.032, 0.037),
+                  rot=(radians(-18), 0, 0), segs=28)
+    tummy = _ball("belly", 1, (0, 0.043, 0.014), belly, scale=(0.03, 0.03, 0.026),
+                  rot=(radians(-10), 0, 0), segs=24)
+    under = _ball("vent", 1, (0, 0.04, -0.03), belly, scale=(0.022, 0.025, 0.02), segs=28)
+
+    # head
+    HC = (0, 0.094, 0.024)
+    HR = 0.0305
+    head = _ball("head", HR, HC, feather, segs=32)
+    face = _ball("face", 1, (0, 0.089, 0.035), breast, scale=(0.0255, 0.022, 0.024), segs=28)
+    hp = pivot("head_pivot", (0, 0.082, 0.016))
+    head_parts = [head, face]
+    for side, s in (("l", -1), ("r", 1)):
+        yaw = s * radians(52)
+        ex, ey, ez = HC[0] + HR * math.sin(yaw) * 0.93, HC[1] + 0.006, HC[2] + HR * math.cos(yaw) * 0.93
+        head_parts.append(_ball(f"eye_{side}", 1, (ex, ey, ez), eye_m, scale=(0.0062, 0.0055, 0.0072),
+                                rot=(0, 0, yaw), ink=0, segs=24))
+        ox, oz = math.sin(yaw) * 0.005, math.cos(yaw) * 0.005 + 0.0014
+        head_parts.append(_ball(f"eye_shine_{side}", 0.0019, (ex + ox, ey + 0.0026, ez + oz), shine, ink=0, segs=12))
+    beak = cyl("beak", 0.0075, 0.02, (0, 0.089, 0.06), beak_m, r2=0.0006, verts=20, bevel=0,
+               rot=(radians(90), 0, 0), scale=(1, 0.8, 1), ink=0.002)
+    head_parts.append(beak)
+    head_parts.append(_ball("crest", 1, (0, 0.122, 0.018), feather, scale=(0.006, 0.01, 0.008),
+                            rot=(radians(30), 0, 0), segs=16))
+    attach(hp, *head_parts)
+
+    # wings: teardrops lying along the body sides, hinged at the shoulders
+    wps = []
+    for side, s in (("l", -1), ("r", 1)):
+        wp = pivot(f"wing_{side}_pivot", (s * 0.03, 0.08, 0.012))
+        wing = _teardrop(f"wing_{side}", (s * 0.039, 0.066, -0.01), 0.066, 0.032, 0.011, feather,
+                         rot=(radians(-16), 0, radians(s * 6)), tip=0.72)
+        tipf = _teardrop(f"wing_tip_{side}", (s * 0.0375, 0.061, -0.026), 0.05, 0.021, 0.008, feather_d,
+                         rot=(radians(-18), 0, radians(s * 7)), tip=0.7)
+        attach(wp, wing, tipf)
+        wps.append(wp)
+
+    # tail: two slim feathers fanned slightly, cocked up
+    tp = pivot("tail_pivot", (0, 0.052, -0.04))
+    tails = []
+    for k, s in enumerate((-1, 1)):
+        tails.append(_teardrop(f"tail_{k}", (s * 0.005, 0.058, -0.064), 0.06, 0.008, 0.028, feather_d,
+                               rot=(radians(-28), 0, math.pi + radians(s * 6)), tip=0.55))
+    tails.append(_teardrop("tail_top", (0, 0.061, -0.058), 0.05, 0.007, 0.022, feather,
+                           rot=(radians(-28), 0, math.pi), tip=0.6))
+    attach(tp, *tails)
+
+    bp = pivot("body_pivot", (0, 0.022, 0))
+    attach(bp, body, chest, tummy, under, hp, *wps, tp)
+    return 0.0043
+
+
 ASSETS = {
     "mochi": mochi,
     "memory_jar": memory_jar,
@@ -1094,14 +1812,21 @@ ASSETS = {
     "books_stack": books_stack,
     "globe": globe,
     "desk_lamp": desk_lamp,
+    "songbird": songbird,
 }
 
-for name, build in ASSETS.items():
-    if ONLY and name not in ONLY:
-        continue
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    random.seed(name)
-    thickness = build()
-    finalize(thickness)
-    path = export(name)
-    print(f"EXPORTED {name} -> {os.path.getsize(path) // 1024} KB")
+def build_all(assets):
+    for name, build in assets.items():
+        if ONLY and name not in ONLY:
+            continue
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        random.seed(name)
+        thickness = build()
+        finalize(thickness)
+        path = export(name)
+        print(f"EXPORTED {name} -> {os.path.getsize(path) // 1024} KB")
+
+
+# other scripts (build_decor.py) import the helpers above without building these
+if __name__ == "__main__":
+    build_all(ASSETS)

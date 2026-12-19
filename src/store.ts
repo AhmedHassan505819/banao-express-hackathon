@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { scatter, starterMemories } from './seed'
+import { scatter, startingHouse } from './seed'
 import { cellKey, demoHouse, layoutRoom, MAX_ROOMS, neighbour, TEMPLATES, WALL_ORDER, type Cell, type PaletteId, type Room, type TemplateId, type Wallpaper } from './house'
 import { demoMemories, KIND_INFO, uid, isLocked, isSealed, type BoxStyle, type Memory, type MemoryKind, type Pose, type Thing } from './memories'
 import { deleteMedia } from './media'
@@ -63,7 +63,7 @@ interface State {
 
   /** Show a single bare room while the first room is being chosen (nothing is kept). */
   previewRoom: (first: FirstRoom) => void
-  /** Move in: a fresh house with the chosen first room and a few containers already lying about. */
+  /** Move in: a fresh house of three rooms (the chosen one plus two more), each with containers already lying about. */
   moveIn: (profile: Omit<Profile, 'since'>, first: FirstRoom) => void
   /** The furnished sample house, with its memories, for a look around. */
   loadSample: () => void
@@ -197,7 +197,7 @@ export const useStore = create<State>()(
             palette: look?.palette ?? t.palette,
             wallpaper: look?.wallpaper ?? t.wallpaper,
           }
-          const found = scatter(room, new Set(), 1 + Math.round(Math.random()))
+          const found = scatter(room, new Set(), 2 + Math.round(Math.random()))
           set({ rooms: { ...rooms, [id]: room }, memories: { ...get().memories, ...Object.fromEntries(found.map((m) => [m.id, m])) } })
           return id
         },
@@ -250,11 +250,12 @@ export const useStore = create<State>()(
           const id = uid()
           const t = TEMPLATES[first.template]
           const room: Room = { id, name: t.name, template: first.template, cell: [0, 0], palette: first.palette, wallpaper: first.wallpaper }
+          const house = startingHouse(room, profile.name)
           set({
             profile: { ...profile, since: Date.now() },
-            rooms: { [id]: room },
+            rooms: house.rooms,
             room: id,
-            memories: starterMemories(room, profile.name),
+            memories: house.memories,
             held: null,
             inspecting: null,
             plan: 'closed',

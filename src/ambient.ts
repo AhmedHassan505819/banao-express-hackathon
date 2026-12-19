@@ -58,22 +58,28 @@ export function tickAmbient(dt: number) {
     next.cloud = t + rand(22, 50)
   }
   if (t > next.birds) {
-    const n = Math.random() < 0.5 ? 1 : Math.floor(rand(2, 5))
+    // a lone bird, or a small loose V of them at one depth
+    const n = Math.random() < 0.4 ? 1 : Math.floor(rand(3, 6))
     const dir = Math.random() < 0.5 ? 1 : -1
-    const y = rand(0.12, 0.45)
-    for (let i = 0; i < n; i++)
+    const y = rand(0.12, 0.42)
+    const depth = rand(0.55, 1.3)
+    const speed = rand(0.09, 0.13) * (0.7 + depth * 0.4)
+    for (let i = 0; i < n; i++) {
+      const rank = Math.ceil(i / 2) // 0 leads, then pairs fan out behind it
+      const side = i % 2 ? 1 : -1
       a.birds.push({
-        x: dir > 0 ? -0.08 - i * rand(0.04, 0.09) : 1.08 + i * rand(0.04, 0.09),
-        y: y + rand(-0.06, 0.06),
-        vx: dir * rand(0.11, 0.17),
-        size: rand(0.8, 1.2),
-        phase: rand(0, 6),
+        x: dir > 0 ? -0.08 - rank * 0.07 : 1.08 + rank * 0.07,
+        y: y + side * rank * 0.045 + rand(-0.01, 0.01),
+        vx: dir * speed * rand(0.97, 1.03),
+        size: depth * rand(0.9, 1.08),
+        phase: rand(0, 1.7),
       })
+    }
     next.birds = t + rand(10, 24)
   }
   a.birds = a.birds.filter((b) => {
     b.x += b.vx * dt
-    b.y += Math.sin(t * 1.3 + b.phase) * 0.004 * dt
+    b.y += Math.sin(t * 0.9 + b.phase * 3) * 0.006 * dt
     return b.x > -0.6 && b.x < 1.6
   })
   if (t > next.magpie && !a.magpie) {

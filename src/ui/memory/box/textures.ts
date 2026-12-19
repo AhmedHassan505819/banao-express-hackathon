@@ -477,27 +477,98 @@ async function sticker(t: Thing): Promise<Look> {
 
 /** Fabric lining for the inside of the box: a soft weave in a light version of the box colour. */
 export function liningTexture(color: string) {
-  const [c, g] = canvas(256, 256)
-  g.fillStyle = mix(color, '#fff4e8', 0.72)
-  g.fillRect(0, 0, 256, 256)
-  g.globalAlpha = 0.035
-  g.strokeStyle = darken(color, 0.3)
-  g.lineWidth = 1
-  for (let i = 0; i < 256; i += 4) {
+  // printed lining paper: cream ground with little flowers and leaves, like the inside of a gift box
+  const S = 512
+  const [c, g] = canvas(S, S)
+  g.fillStyle = mix(color, '#fff7ee', 0.82)
+  g.fillRect(0, 0, S, S)
+  const petal = mix(color, '#ffffff', 0.25)
+  const petalDeep = darken(color, 0.08)
+  const leaf = mix('#7fbf8a', color, 0.15)
+  const flower = (x: number, y: number, r: number, col: string, rot: number) => {
+    g.save()
+    g.translate(x, y)
+    g.rotate(rot)
+    g.fillStyle = col
+    for (let i = 0; i < 5; i++) {
+      g.rotate((Math.PI * 2) / 5)
+      g.beginPath()
+      g.ellipse(0, -r * 0.62, r * 0.42, r * 0.58, 0, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.fillStyle = '#ffe08a'
     g.beginPath()
-    g.moveTo(i + 0.5, 0)
-    g.lineTo(i + 0.5, 256)
-    g.stroke()
-    g.beginPath()
-    g.moveTo(0, i + 2.5)
-    g.lineTo(256, i + 2.5)
-    g.stroke()
+    g.arc(0, 0, r * 0.3, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
   }
-  g.globalAlpha = 1
-  grain(g, 256, 256, color, 0.06, 1400)
+  const sprig = (x: number, y: number, rot: number) => {
+    g.save()
+    g.translate(x, y)
+    g.rotate(rot)
+    g.fillStyle = leaf
+    for (const sd of [-1, 1]) {
+      g.beginPath()
+      g.ellipse(sd * 5, 0, 7, 3.2, sd * 0.5, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.restore()
+  }
+  // a seamless scatter: every motif is drawn 9 times (offset by the tile size) so edges wrap
+  const motifs = Array.from({ length: 26 }, (_, i) => ({ x: rnd(color + 'x', i) * S, y: rnd(color + 'y', i) * S, k: i }))
+  for (const m of motifs)
+    for (const ox of [-S, 0, S])
+      for (const oy of [-S, 0, S]) {
+        const x = m.x + ox
+        const y = m.y + oy
+        if (m.k % 3 === 2) sprig(x, y, m.k)
+        else flower(x, y, 11 + (m.k % 4) * 2, m.k % 2 ? petal : petalDeep, m.k * 0.7)
+      }
+  // tiny dots between the flowers
+  g.fillStyle = mix(color, '#ffffff', 0.45)
+  for (let i = 0; i < 120; i++) {
+    g.beginPath()
+    g.arc(rnd(color + 'd', i) * S, rnd(color + 'e', i) * S, 2, 0, Math.PI * 2)
+    g.fill()
+  }
+  grain(g, S, S, color, 0.05, 2400)
   const t = texture(c)
   t.wrapS = t.wrapT = RepeatWrapping
   return t
+}
+
+/** A warm wooden tabletop for the box to sit on, fading out at the edges into the blurred room. */
+export function tableTextures() {
+  const S = 512
+  const [c, g] = canvas(S, S)
+  const planks = 6
+  for (let i = 0; i < planks; i++) {
+    const y = (S / planks) * i
+    g.fillStyle = mix('#d9a77a', '#c48d5f', rnd('plank', i))
+    g.fillRect(0, y, S, S / planks)
+    g.strokeStyle = 'rgba(120, 70, 40, 0.12)'
+    g.lineWidth = 2
+    for (let k = 0; k < 6; k++) {
+      const yy = y + 6 + k * (S / planks / 6)
+      g.beginPath()
+      g.moveTo(0, yy)
+      g.bezierCurveTo(S * 0.3, yy + 4 * Math.sin(i + k), S * 0.7, yy - 4 * Math.cos(i * 2 + k), S, yy)
+      g.stroke()
+    }
+    g.fillStyle = 'rgba(90, 50, 30, 0.35)'
+    g.fillRect(0, y, S, 2)
+  }
+  grain(g, S, S, 'table', 0.05, 3000)
+  const map = texture(c)
+  const [a, ag] = canvas(256, 256)
+  const r = ag.createRadialGradient(128, 128, 20, 128, 128, 128)
+  r.addColorStop(0, '#ffffff')
+  r.addColorStop(0.45, '#ffffff')
+  r.addColorStop(0.92, '#000000')
+  ag.fillStyle = r
+  ag.fillRect(0, 0, 256, 256)
+  const alpha = texture(a)
+  return { map, alpha }
 }
 
 /** Kraft-card texture for the outside of the box. */

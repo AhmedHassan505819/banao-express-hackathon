@@ -5,7 +5,7 @@ import { MathUtils, type Group } from 'three'
 import { DOOR_X, onWall, WALLS, type DoorDef } from '../rooms'
 import { useLayout, useStore } from '../store'
 import { travel } from '../travel'
-import { Label } from './Label'
+import { HangingSign } from './Label'
 import { Ink, Paint } from './toon'
 
 const W = 1.2
@@ -83,10 +83,10 @@ export function Door({ door, color }: { door: DoorDef; color: string }) {
             <Paint color="#f6c453" />
             <Ink thickness={0.006} />
           </mesh>
+          {/* the next room's name, on a little board hung over the upper panel */}
+          <HangingSign text={target.room.name} position={[0, 0.86, 0.05]} height={0.3} maxWidth={W * 0.82} swing={hovered && idle ? 1 : 0.15} />
         </group>
       </group>
-
-      <Label text={target.room.name} position={[0, H + 0.4, 0.15]} hot={hovered && idle} />
     </group>
   )
 }

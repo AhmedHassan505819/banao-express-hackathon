@@ -10,19 +10,21 @@ const W = 340
 const H = 240
 const PX_PER_M = W / 1.7 // the glass is 1.7 m wide
 
+const RES = 2 // drawn at twice the size so birds and leaves stay crisp on the glass
 const canvas = document.createElement('canvas')
-canvas.width = W
-canvas.height = H
+canvas.width = W * RES
+canvas.height = H * RES
 const g = canvas.getContext('2d')!
 export const windowTexture = new CanvasTexture(canvas)
 windowTexture.colorSpace = SRGBColorSpace
 
 // the hills never move, so they are drawn once
 const land = document.createElement('canvas')
-land.width = W
-land.height = H
+land.width = W * RES
+land.height = H * RES
 {
   const l = land.getContext('2d')!
+  l.scale(RES, RES)
   const hill = (base: number, amp: number, freq: number, phase: number, color: string) => {
     l.fillStyle = color
     l.beginPath()
@@ -73,8 +75,75 @@ function cloud(x: number, y: number, s: number) {
   g.fill()
 }
 
+const INK_BIRD = '58, 42, 74'
+
+/**
+ * One bird seen side-on: round body, head and beak, a forked tail and two wings. It flaps for a few
+ * beats, then glides with its wings held out, rising on the beats and sinking a little in the glide.
+ */
+function bird(x: number, y: number, s: number, dir: number, t: number, phase: number, alpha: number) {
+  const cycle = 1.7
+  const c = (t + phase) % cycle
+  const flapping = c < 1.0
+  const wing = flapping ? Math.sin((c / 1.0) * Math.PI * 2 * 3) : 0.22 + Math.sin(t * 2 + phase) * 0.04
+  const by = y - (flapping ? Math.max(0, wing) * s * 0.08 : -((c - 1.0) / (cycle - 1.0)) * s * 0.12)
+  g.save()
+  g.translate(x, by)
+  g.scale(dir, 1) // draw facing right, mirror for birds flying left
+  g.rotate(flapping ? -0.06 : 0.04)
+  const fill = (a: number) => `rgba(${INK_BIRD}, ${a})`
+
+  // far wing (behind the body), a touch lighter and a beat behind
+  const farWing = flapping ? Math.sin((c / 1.0) * Math.PI * 2 * 3 - 0.5) : wing
+  wingShape(s, farWing * 0.85, -0.05)
+  g.fillStyle = fill(alpha * 0.55)
+  g.fill()
+
+  // tail
+  g.beginPath()
+  g.moveTo(-s * 0.42, -s * 0.02)
+  g.lineTo(-s * 0.85, -s * 0.16)
+  g.lineTo(-s * 0.74, -s * 0.02)
+  g.lineTo(-s * 0.86, s * 0.1)
+  g.closePath()
+  g.fillStyle = fill(alpha)
+  g.fill()
+  // body and head
+  g.beginPath()
+  g.ellipse(0, 0, s * 0.5, s * 0.2, -0.05, 0, Math.PI * 2)
+  g.moveTo(s * 0.62, -s * 0.07)
+  g.arc(s * 0.47, -s * 0.07, s * 0.16, 0, Math.PI * 2)
+  g.fill()
+  // beak
+  g.beginPath()
+  g.moveTo(s * 0.6, -s * 0.11)
+  g.lineTo(s * 0.8, -s * 0.05)
+  g.lineTo(s * 0.6, -s * 0.01)
+  g.fill()
+
+  // near wing over the body
+  wingShape(s, wing, 0)
+  g.fillStyle = fill(alpha)
+  g.fill()
+  g.restore()
+}
+
+/** A wing from the shoulder: `lift` 1 = straight up, -1 = right down, 0 = held level. */
+function wingShape(s: number, lift: number, dy: number) {
+  const sx = s * 0.12
+  const sy = -s * 0.08 + dy * s
+  const tipX = -s * 0.32
+  const tipY = sy - lift * s * 0.95
+  g.beginPath()
+  g.moveTo(sx + s * 0.16, sy)
+  g.quadraticCurveTo(sx + s * 0.1, sy - lift * s * 0.62 - s * 0.08, tipX, tipY)
+  g.quadraticCurveTo(sx - s * 0.12, sy - lift * s * 0.35 + s * 0.05, sx - s * 0.22, sy + s * 0.04)
+  g.closePath()
+}
+
 export function drawWindowView() {
   const { time: t, breeze, sun, birds } = ambient
+  g.setTransform(RES, 0, 0, RES, 0, 0)
 
   const sky = g.createLinearGradient(0, 0, 0, H)
   sky.addColorStop(0, '#78bff9')
@@ -97,23 +166,10 @@ export function drawWindowView() {
     cloud(x, c.y, c.s)
   }
 
-  g.drawImage(land, 0, 0)
+  g.drawImage(land, 0, 0, W, H)
 
-  // birds: little flapping "v"s
-  g.strokeStyle = '#3a2a4a'
-  g.lineWidth = 1.6
-  g.lineCap = 'round'
-  for (const b of birds) {
-    const x = b.x * W
-    const y = b.y * H
-    const s = 5 * b.size
-    const flap = Math.sin(t * 11 + b.phase) * s * 0.7
-    g.beginPath()
-    g.moveTo(x - s, y - flap)
-    g.quadraticCurveTo(x - s * 0.4, y - s * 0.2, x, y)
-    g.quadraticCurveTo(x + s * 0.4, y - s * 0.2, x + s, y - flap)
-    g.stroke()
-  }
+  // birds crossing the sky: smaller and fainter ones are further away
+  for (const b of birds) bird(b.x * W, b.y * H, 11 * b.size, Math.sign(b.vx) || 1, t, b.phase, 0.55 + 0.4 * Math.min(1, b.size))
 
   // the branch, swaying with the breeze
   const [sx, sy] = leafSway(t, breeze)

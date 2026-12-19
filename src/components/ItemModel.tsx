@@ -49,8 +49,10 @@ export function ItemModel({ memory, open = false }: { memory: Memory; open?: boo
 
   const parts = useMemo(() => {
     const find = (n: string) => root.getObjectByName(n) as Object3D | undefined
-    return { lid: find('lid_pivot'), cover: find('cover_pivot'), padlock: find('padlock'), photo: find('photo') as Mesh | undefined }
-  }, [root])
+    // only a photo frame's picture is swapped; boxes carry little decorative polaroids of their own
+    const photo = memory.kind === 'frame' ? find('photo') : undefined
+    return { lid: find('lid_pivot'), cover: find('cover_pivot'), padlock: find('padlock'), photo: photo instanceof Mesh ? photo : undefined }
+  }, [root, memory.kind])
 
   // photo frames show their picture
   const photoId = memory.kind === 'frame' ? memory.things.find((t) => t.photo)?.photo : undefined

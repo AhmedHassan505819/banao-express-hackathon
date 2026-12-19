@@ -6,7 +6,8 @@ import { floorTexture, panelTexture, rugTexture, wallpaperTexture } from '../tex
 import { windowTexture } from '../windowView'
 import { Sunlight } from './Sunlight'
 import { Ink, Paint } from './toon'
-import { Curtain, MagpieVisitor } from './WindowLife'
+import { Songbird } from './Songbird'
+import { Curtain } from './WindowLife'
 
 const SIZE = ROOM_HALF * 2
 const PANEL_H = 1.0 // wainscoting height
@@ -147,7 +148,7 @@ function Window({ wall, accent }: { wall: Wall; accent: string }) {
           </group>
         ))}
         <Suspense fallback={null}>
-          <MagpieVisitor sillY={-h / 2 - 0.06} span={w / 2 - 0.25} />
+          <Songbird sillY={-h / 2 - 0.06} span={w / 2 - 0.25} />
         </Suspense>
       </group>
 

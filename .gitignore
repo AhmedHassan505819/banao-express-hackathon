@@ -3,3 +3,4 @@ dist
 .impeccable
 .vercel
 .env*
+__pycache__/

@@ -1,7 +1,7 @@
 import { useCursor } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useRef, useState } from 'react'
-import type { Mesh } from 'three'
+import { MathUtils, type Group, type Mesh } from 'three'
 import type { RoomId, SlotDef } from '../rooms'
 import { useStore } from '../store'
 import { Model } from './Model'
@@ -15,8 +15,17 @@ export function Slot({ room, index, slot, color }: { room: RoomId; index: number
   const empty = useStore((st) => !Object.values(st.memories).some((m) => m.room === room && m.slot === index))
   const canPlace = useStore((st) => !!st.held && st.phase === 'idle') && empty
   useCursor(hovered && canPlace)
+  // a side table only stands there while something rests on it, or while you carry a memory looking for a spot
+  const table = useRef<Group>(null)
+  const showTable = !!slot.table && (!empty || canPlace)
 
-  useFrame((state) => {
+  useFrame((state, dt) => {
+    if (table.current) {
+      const want = showTable ? 1 : 0
+      const k = MathUtils.damp(table.current.scale.y, want, 9, dt)
+      table.current.scale.set(1, k < 0.01 ? 0.0001 : k, 1)
+      table.current.visible = k > 0.01
+    }
     if (!ring.current) return
     const pulse = 1 + Math.sin(state.clock.elapsedTime * 4) * 0.06
     ring.current.scale.setScalar((hovered ? 1.15 : pulse) * s)
@@ -30,7 +39,11 @@ export function Slot({ room, index, slot, color }: { room: RoomId; index: number
 
   return (
     <group position={[x, 0, z]}>
-      {slot.table && <Model name="side_table" accent={color} />}
+      {slot.table && (
+        <group ref={table} scale={[1, showTable ? 1 : 0.0001, 1]} visible={showTable}>
+          <Model name="side_table" accent={color} />
+        </group>
+      )}
       {canPlace && (
         <>
           <mesh ref={ring} position={[0, y + 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>

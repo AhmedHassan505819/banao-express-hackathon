@@ -2,11 +2,11 @@ import { RoundedBox } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { BallCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from '@react-three/rapier'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { CanvasTexture, Euler, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Plane, Quaternion, Raycaster, Vector2, Vector3, type Camera, type Group } from 'three'
+import { CanvasTexture, DoubleSide, Euler, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Plane, PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, Vector2, Vector3, type Camera, type Group } from 'three'
 import type { Memory, Pose, Thing } from '../../../memories'
 import { useStore } from '../../../store'
 import { Item, type ItemHandle, type Spawn } from './items'
-import { cardTexture, darken, liningTexture } from './textures'
+import { cardTexture, darken, liningTexture, mix, tableTextures } from './textures'
 
 /** Inside of the box, metres. Floor top is y = 0, the box is centred on the origin. */
 export const IN_W = 0.46
@@ -51,10 +51,6 @@ export function BoxScene(props: SceneProps) {
         shadow-camera-far={3}
       />
       <directionalLight position={[-0.8, 0.6, -0.4]} intensity={0.35} color="#d9c8ff" />
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.021} receiveShadow>
-        <planeGeometry args={[4, 4]} />
-        <shadowMaterial opacity={0.18} color="#3a2a4a" />
-      </mesh>
       <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60}>
         <Rummage {...props} portrait={portrait} />
       </Physics>
@@ -113,33 +109,86 @@ function Rig({ portrait }: { portrait: boolean }) {
 
 // ------------------------------------------------------------------ the box
 
+/** A sheet of tissue paper tucked in at a corner: up the inside wall, over the rim, hanging down outside. */
+function tissueGeometry(width: number, inLen: number, rise: number, over: number, seed: number) {
+  const segU = 14
+  const segV = 26
+  const geo = new PlaneGeometry(1, 1, segU, segV)
+  const pos = geo.attributes.position
+  const total = inLen + rise + 0.03 + over
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) + 0.5 // across the sheet
+    const v = 0.5 - pos.getY(i) // along it: floor -> up -> over -> down
+    let d = v * total
+    let x = (u - 0.5) * width * (1 + 0.25 * v) // widens a little as it drapes
+    let y: number
+    let z: number
+    if (d < inLen) {
+      // lying on the floor, running toward the wall (z = 0 is the wall face)
+      y = 0.004 + d * 0.06
+      z = inLen - d
+    } else if ((d -= inLen) < rise) {
+      y = 0.004 + inLen * 0.06 + d
+      z = 0.004
+    } else if ((d -= rise) < 0.03) {
+      // folding over the rim
+      const a = (d / 0.03) * Math.PI
+      y = rise + 0.012 + Math.sin(a) * 0.012
+      z = 0.004 - (1 - Math.cos(a)) * 0.012
+    } else {
+      d -= 0.03
+      y = rise + 0.012 - d * 0.95
+      z = -0.026 - d * 0.18
+    }
+    // crinkles: a few uneven creases rather than a regular wave
+    const crease = (a: number, b: number, c: number) => Math.abs(Math.sin(u * a + v * b + seed * c))
+    const n = (crease(9.1, 5.3, 1.7) * 0.0026 + crease(17.3, -11.2, 2.9) * 0.0016 + crease(5.2, 23.7, 0.6) * 0.0012 - 0.0027) * (0.4 + v)
+    z += n
+    x += Math.sin(v * 7 + seed) * 0.004 * v
+    pos.setXYZ(i, x, y, z)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
 function Shoebox({ color, portrait, reduced, jiggle, onFloorDown }: { color: string; portrait: boolean; reduced: boolean; jiggle: React.RefObject<number>; onFloorDown: (e: ThreeEvent<PointerEvent>) => void }) {
-  const { outer, lining, lidInner } = useMemo(() => {
+  const mats = useMemo(() => {
     const card = cardTexture(color)
     card.repeat.set(2, 2)
     const lin = liningTexture(color)
-    lin.repeat.set(3, 2)
-    const lin2 = lin.clone()
-    lin2.repeat.set(2, 3)
+    const lining = (rx: number, ry: number) => {
+      const t = lin.clone()
+      t.repeat.set(rx, ry)
+      t.needsUpdate = true
+      return new MeshStandardMaterial({ map: t, roughness: 0.95 })
+    }
+    const { map, alpha } = tableTextures()
+    map.wrapS = map.wrapT = RepeatWrapping
+    map.repeat.set(2, 2)
     return {
-      outer: new MeshStandardMaterial({ map: card, roughness: 0.82 }),
-      lining: new MeshStandardMaterial({ map: lin, roughness: 0.95 }),
-      lidInner: new MeshStandardMaterial({ map: lin2, roughness: 0.95 }),
+      outer: new MeshStandardMaterial({ map: card, roughness: 0.78 }),
+      floor: lining(IN_W / 0.3, IN_D / 0.3),
+      long: lining(IN_W / 0.3, H / 0.3),
+      short: lining(IN_D / 0.3, H / 0.3),
+      lidInner: lining((OUT_W + 0.02) / 0.3, (OUT_D + 0.02) / 0.3),
+      rim: new MeshStandardMaterial({ color: mix(color, '#ffffff', 0.35), roughness: 0.7 }),
+      skirt: new MeshStandardMaterial({ color: darken(color, 0.1), roughness: 0.8 }),
+      ribbon: new MeshStandardMaterial({ color: mix(color, '#fff6ec', 0.7), roughness: 0.35, metalness: 0.05 }),
+      tissue: new MeshStandardMaterial({ color: mix(color, '#ffeef4', 0.82), roughness: 0.95, side: DoubleSide, transparent: true, opacity: 0.88 }),
+      table: new MeshStandardMaterial({ map, alphaMap: alpha, transparent: true, roughness: 0.6, depthWrite: false }),
     }
   }, [color])
   useEffect(
-    () => () => {
-      outer.map?.dispose()
-      lining.map?.dispose()
-      lidInner.map?.dispose()
-      outer.dispose()
-      lining.dispose()
-      lidInner.dispose()
-    },
-    [outer, lining, lidInner],
+    () => () =>
+      Object.values(mats).forEach((m) => {
+        m.map?.dispose()
+        m.alphaMap?.dispose()
+        m.dispose()
+      }),
+    [mats],
   )
-  const rim = useMemo(() => new MeshStandardMaterial({ color: darken(color, 0.12), roughness: 0.8 }), [color])
-  useEffect(() => () => rim.dispose(), [rim])
+  const tissues = useMemo(() => [tissueGeometry(0.11, 0.035, H, 0.04, 1.3), tissueGeometry(0.095, 0.03, H, 0.035, 4.1)], [])
+  useEffect(() => () => tissues.forEach((t) => t.dispose()), [tissues])
 
   const group = useRef<Group>(null)
   const hinge = useRef<Group>(null)
@@ -147,7 +196,7 @@ function Shoebox({ color, portrait, reduced, jiggle, onFloorDown }: { color: str
   useFrame((state, dt) => {
     open.current = Math.min(1, open.current + dt / 0.9)
     const e = 1 - Math.pow(1 - open.current, 3)
-    if (hinge.current) hinge.current.rotation.x = -MathUtils.degToRad(108) * e
+    if (hinge.current) hinge.current.rotation.x = -MathUtils.degToRad(112) * e
     const j = jiggle.current
     if (group.current) {
       if (j > 0) {
@@ -167,46 +216,78 @@ function Shoebox({ color, portrait, reduced, jiggle, onFloorDown }: { color: str
   const lidD = portrait ? OUT_W + 0.02 : OUT_D + 0.02
   const lidAt: [number, number, number] = portrait ? [-OUT_W / 2, H, 0] : [0, H, -OUT_D / 2]
   const skirt = 0.045
+  const band = 0.03 // ribbon width
+  // the two back corners (away from the camera) get tissue paper
+  const corners: { at: [number, number]; rot: number }[] = portrait
+    ? [{ at: [-IN_W / 2, -IN_D / 2 + 0.07], rot: Math.PI / 2 }, { at: [-IN_W / 2, IN_D / 2 - 0.08], rot: Math.PI / 2 }]
+    : [{ at: [-IN_W / 2 + 0.09, -IN_D / 2], rot: 0 }, { at: [IN_W / 2 - 0.1, -IN_D / 2], rot: 0 }]
 
   return (
-    <group ref={group}>
-      {/* floor */}
-      <RoundedBox args={[OUT_W, 0.022, OUT_D]} radius={0.005} smoothness={2} position-y={-0.011} material={outer} receiveShadow castShadow />
-      <mesh rotation-x={-Math.PI / 2} position-y={0.0006} material={lining} receiveShadow onPointerDown={onFloorDown}>
-        <planeGeometry args={[IN_W, IN_D]} />
+    <group>
+      {/* the table it rests on */}
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.0215} material={mats.table} receiveShadow renderOrder={-1}>
+        <planeGeometry args={[1.25, 0.82]} />
       </mesh>
-      {/* walls */}
-      {[-1, 1].map((s) => (
-        <group key={`z${s}`}>
-          <RoundedBox args={[OUT_W, H, WALL]} radius={0.005} smoothness={2} position={[0, H / 2, s * (IN_D / 2 + WALL / 2)]} material={outer} castShadow receiveShadow />
-          <mesh position={[0, H / 2, s * (IN_D / 2 - 0.0006)]} rotation-y={s > 0 ? Math.PI : 0} material={lining} receiveShadow>
-            <planeGeometry args={[IN_W, H]} />
-          </mesh>
-          <RoundedBox args={[WALL, H, IN_D]} radius={0.005} smoothness={2} position={[s * (IN_W / 2 + WALL / 2), H / 2, 0]} material={outer} castShadow receiveShadow />
-          <mesh position={[s * (IN_W / 2 - 0.0006), H / 2, 0]} rotation-y={s > 0 ? -Math.PI / 2 : Math.PI / 2} material={lining} receiveShadow>
-            <planeGeometry args={[IN_D, H]} />
-          </mesh>
-        </group>
-      ))}
-      {/* lid */}
-      <group position={lidAt} rotation-y={portrait ? Math.PI / 2 : 0}>
-        <group ref={hinge}>
-          <RoundedBox args={[lidW, 0.012, lidD]} radius={0.005} smoothness={2} position={[0, 0.006 + skirt - 0.012, lidD / 2]} material={outer} castShadow receiveShadow />
-          <mesh rotation-x={Math.PI / 2} position={[0, skirt - 0.0125, lidD / 2]} material={lidInner} receiveShadow>
-            <planeGeometry args={[lidW - 0.012, lidD - 0.012]} />
-          </mesh>
-          {/* skirt */}
-          <mesh position={[0, skirt / 2 - 0.006, 0.003]} material={rim} castShadow>
-            <boxGeometry args={[lidW, skirt, 0.006]} />
-          </mesh>
-          <mesh position={[0, skirt / 2 - 0.006, lidD - 0.003]} material={rim} castShadow>
-            <boxGeometry args={[lidW, skirt, 0.006]} />
-          </mesh>
-          {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * (lidW / 2 - 0.003), skirt / 2 - 0.006, lidD / 2]} material={rim} castShadow>
-              <boxGeometry args={[0.006, skirt, lidD]} />
+      <group ref={group}>
+        {/* floor */}
+        <RoundedBox args={[OUT_W, 0.022, OUT_D]} radius={0.005} smoothness={2} position-y={-0.011} material={mats.outer} receiveShadow castShadow />
+        <mesh rotation-x={-Math.PI / 2} position-y={0.0006} material={mats.floor} receiveShadow onPointerDown={onFloorDown}>
+          <planeGeometry args={[IN_W, IN_D]} />
+        </mesh>
+        {/* walls, each with its lining and a rolled rim on top */}
+        {[-1, 1].map((s) => (
+          <group key={`z${s}`}>
+            <RoundedBox args={[OUT_W, H, WALL]} radius={0.005} smoothness={2} position={[0, H / 2, s * (IN_D / 2 + WALL / 2)]} material={mats.outer} castShadow receiveShadow />
+            <mesh position={[0, H / 2, s * (IN_D / 2 - 0.0006)]} rotation-y={s > 0 ? Math.PI : 0} material={mats.long} receiveShadow>
+              <planeGeometry args={[IN_W, H]} />
             </mesh>
-          ))}
+            <RoundedBox args={[OUT_W + 0.004, 0.008, WALL + 0.006]} radius={0.003} smoothness={2} position={[0, H + 0.002, s * (IN_D / 2 + WALL / 2)]} material={mats.rim} castShadow />
+            <mesh position={[0, H * 0.5, s * (OUT_D / 2 + 0.0012)]} material={mats.ribbon}>
+              <boxGeometry args={[OUT_W + 0.003, band * 0.6, 0.002]} />
+            </mesh>
+            <RoundedBox args={[WALL, H, IN_D]} radius={0.005} smoothness={2} position={[s * (IN_W / 2 + WALL / 2), H / 2, 0]} material={mats.outer} castShadow receiveShadow />
+            <mesh position={[s * (IN_W / 2 - 0.0006), H / 2, 0]} rotation-y={s > 0 ? -Math.PI / 2 : Math.PI / 2} material={mats.short} receiveShadow>
+              <planeGeometry args={[IN_D, H]} />
+            </mesh>
+            <RoundedBox args={[WALL + 0.006, 0.008, IN_D + 0.002]} radius={0.003} smoothness={2} position={[s * (IN_W / 2 + WALL / 2), H + 0.002, 0]} material={mats.rim} castShadow />
+            <mesh position={[s * (OUT_W / 2 + 0.0012), H * 0.5, 0]} material={mats.ribbon}>
+              <boxGeometry args={[0.002, band * 0.6, OUT_D + 0.003]} />
+            </mesh>
+          </group>
+        ))}
+        {/* tissue paper tucked into the back corners */}
+        {corners.map((c, i) => (
+          <mesh key={i} geometry={tissues[i]} material={mats.tissue} position={[c.at[0], 0, c.at[1]]} rotation-y={c.rot} castShadow receiveShadow />
+        ))}
+        {/* lid */}
+        <group position={lidAt} rotation-y={portrait ? Math.PI / 2 : 0}>
+          <group ref={hinge}>
+            <RoundedBox args={[lidW, 0.012, lidD]} radius={0.005} smoothness={2} position={[0, 0.006 + skirt - 0.012, lidD / 2]} material={mats.outer} castShadow receiveShadow />
+            <mesh rotation-x={Math.PI / 2} position={[0, skirt - 0.0125, lidD / 2]} material={mats.lidInner} receiveShadow>
+              <planeGeometry args={[lidW - 0.012, lidD - 0.012]} />
+            </mesh>
+            {/* skirt */}
+            <mesh position={[0, skirt / 2 - 0.006, 0.003]} material={mats.skirt} castShadow>
+              <boxGeometry args={[lidW, skirt, 0.006]} />
+            </mesh>
+            <mesh position={[0, skirt / 2 - 0.006, lidD - 0.003]} material={mats.skirt} castShadow>
+              <boxGeometry args={[lidW, skirt, 0.006]} />
+            </mesh>
+            {[-1, 1].map((s) => (
+              <mesh key={s} position={[s * (lidW / 2 - 0.003), skirt / 2 - 0.006, lidD / 2]} material={mats.skirt} castShadow>
+                <boxGeometry args={[0.006, skirt, lidD]} />
+              </mesh>
+            ))}
+            {/* ribbon wrapped round the lid: across the top and down both skirts */}
+            <mesh position={[0, skirt + 0.0005, lidD / 2]} material={mats.ribbon} castShadow>
+              <boxGeometry args={[band, 0.002, lidD + 0.004]} />
+            </mesh>
+            {[0.0015, lidD - 0.0015].map((z) => (
+              <mesh key={z} position={[0, skirt / 2 - 0.004, z + (z < 0.01 ? -0.003 : 0.003)]} material={mats.ribbon}>
+                <boxGeometry args={[band, skirt + 0.004, 0.002]} />
+              </mesh>
+            ))}
+          </group>
         </group>
       </group>
     </group>

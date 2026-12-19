@@ -47,7 +47,7 @@ export function Onboarding({ loading, progress, initialName = '', onBack, onDone
   const say: Record<Step, { pose: MochiPose; line: string }> = {
     name: { pose: 'mochi-wave', line: "Hi! I'm Mochi. I look after this house. What should I call you?" },
     house: { pose: 'mochi-peek', line: `Nice to meet you${trimmed ? `, ${trimmed}` : ''}. Every house needs a name.` },
-    room: { pose: 'mochi-cheer', line: 'Which room should we start with? You can add more later.' },
+    room: { pose: 'mochi-cheer', line: "Pick the room you'll walk into first. I'll find two more for you, and you can add others later." },
   }
 
   return (

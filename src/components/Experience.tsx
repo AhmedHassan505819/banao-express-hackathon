@@ -3,7 +3,7 @@ import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three
 import { ToneMappingMode } from 'postprocessing'
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useMemo, useRef } from 'react'
-import { DirectionalLight, Vector3 } from 'three'
+import { DirectionalLight, PointLight, Vector3 } from 'three'
 import { ambient } from '../ambient'
 import { WALLS } from '../rooms'
 import { useLayout, useStore } from '../store'
@@ -19,10 +19,27 @@ import { AmbientDriver } from './WindowLife'
 const UP = new Vector3(0, 1, 0)
 
 /** Decor that gives off light: height of the bulb, how far out from the wall, and the light itself. */
+// warm lights hidden in the furniture, best first: only the first three in a room get a real light
 const LAMPS = {
-  floor_lamp: { y: 1.42, out: 0, color: '#ffc98a', intensity: 2.4, distance: 5 },
-  string_lights: { y: -0.3, out: 0.35, color: '#ffd9a0', intensity: 1.4, distance: 4.5 },
-  desk_lamp: { y: 0.3, out: 0, color: '#ffc98a', intensity: 0.7, distance: 2.2 },
+  fireplace: { y: 0.42, out: 0.5, color: '#ff9445', intensity: 2.6, distance: 4.5, flicker: 1 },
+  pendant_lamp: { y: -1.0, out: 0, color: '#ffd6a0', intensity: 2.6, distance: 6, flicker: 0 },
+  floor_lamp: { y: 1.42, out: 0, color: '#ffc98a', intensity: 2.4, distance: 5, flicker: 0 },
+  string_lights: { y: -0.3, out: 0.35, color: '#ffd9a0', intensity: 1.4, distance: 4.5, flicker: 0 },
+  lantern: { y: 0.25, out: 0, color: '#ffb35c', intensity: 0.7, distance: 2.2, flicker: 0.6 },
+  candles: { y: 0.2, out: 0, color: '#ffb35c', intensity: 0.6, distance: 2, flicker: 0.6 },
+  desk_lamp: { y: 0.3, out: 0, color: '#ffc98a', intensity: 0.7, distance: 2.2, flicker: 0 },
+}
+const LAMP_ORDER = Object.keys(LAMPS)
+
+/** A point light; fire and candle flames flicker a little. */
+function Lamp({ pos, color, intensity, distance, flicker }: { pos: [number, number, number]; color: string; intensity: number; distance: number; flicker: number }) {
+  const ref = useRef<PointLight>(null)
+  useFrame(({ clock }) => {
+    if (!ref.current || !flicker) return
+    const t = clock.elapsedTime
+    ref.current.intensity = intensity * (1 + flicker * (Math.sin(t * 7.3) * 0.06 + Math.sin(t * 13.1 + 1.7) * 0.05 + Math.sin(t * 23.7) * 0.03))
+  })
+  return <pointLight ref={ref} position={pos} color={color} intensity={intensity} distance={distance} decay={2} />
 }
 
 /** `live` is false while the landing page is up: the room is only a backdrop then. */
@@ -41,6 +58,7 @@ export function Experience({ live = true }: { live?: boolean }) {
     if (!layout) return []
     return layout.decor
       .filter((d) => d.model in LAMPS)
+      .sort((a, b) => LAMP_ORDER.indexOf(a.model) - LAMP_ORDER.indexOf(b.model))
       .slice(0, 3)
       .map((d) => {
         const l = LAMPS[d.model as keyof typeof LAMPS]
@@ -81,7 +99,7 @@ export function Experience({ live = true }: { live?: boolean }) {
         shadow-camera-far={20}
       />
       {lamps.map((l, i) => (
-        <pointLight key={`${room}-lamp-${i}`} position={l.pos} color={l.color} intensity={l.intensity} distance={l.distance} decay={2} />
+        <Lamp key={`${room}-lamp-${i}`} {...l} />
       ))}
 
       {/* soft studio reflections for the gold, glass and glossy paint */}

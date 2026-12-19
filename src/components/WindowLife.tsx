@@ -1,8 +1,7 @@
-import { useTexture } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef, useState } from 'react'
-import { BufferAttribute, DoubleSide, Group, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three'
-import { ambient, shooMagpie, tickAmbient } from '../ambient'
+import { useMemo, useRef } from 'react'
+import { BufferAttribute, DoubleSide, PlaneGeometry } from 'three'
+import { ambient, tickAmbient } from '../ambient'
 import { curtainTexture } from '../textures'
 import { drawWindowView } from '../windowView'
 
@@ -49,87 +48,5 @@ export function Curtain({ side, length, accent }: { side: 1 | -1; length: number
     <mesh geometry={geometry} castShadow receiveShadow>
       <meshStandardMaterial map={curtainTexture(accent)} roughness={0.95} side={DoubleSide} />
     </mesh>
-  )
-}
-
-const POSES = ['magpie', 'magpie-peek', 'magpie-wave', 'magpie-cheer'].map((p) => `${import.meta.env.BASE_URL}mascot/${p}.webp`)
-const SIZE = 0.36
-
-/** Every so often the magpie hops onto the windowsill, looks around, and flies off (or when clicked). */
-export function MagpieVisitor({ sillY, span }: { sillY: number; span: number }) {
-  const textures = useTexture(POSES, (ts) => ts.forEach((t) => (t.colorSpace = SRGBColorSpace)))
-  const group = useRef<Group>(null)
-  const material = useMemo(() => new MeshBasicMaterial({ transparent: true, alphaTest: 0.3, toneMapped: false, color: '#f4efe9' }), [])
-  const [hover, setHover] = useState(false)
-  const pose = useRef(-1)
-
-  useFrame(() => {
-    const g = group.current
-    if (!g) return
-    const m = ambient.magpie
-    if (!m) {
-      g.visible = false
-      return
-    }
-    const t = ambient.time
-    const age = t - m.since
-    const x = m.x * span
-    g.visible = true
-
-    let px = x
-    let py = 0
-    let scale = 1
-    let tilt = 0
-    if (age < 0.7) {
-      // flies in from the side and lands with a little bounce
-      const k = age / 0.7
-      px = x + (1 - k) * 0.9
-      py = Math.sin(k * Math.PI) * 0.25 + (1 - k) * 0.3
-      tilt = (1 - k) * 0.4
-    } else if (m.leaving !== null) {
-      const k = Math.min(1, (t - m.leaving) / 1.1)
-      px = x - k * 1.2
-      py = k * k * 0.9 + Math.sin(k * Math.PI) * 0.1
-      scale = 1 - k * 0.4
-      tilt = -k * 0.5
-    } else {
-      // little hops and head bobs while it sits there
-      const hop = Math.max(0, Math.sin(age * 2.6)) * (Math.sin(age * 0.7) > 0.6 ? 0.05 : 0)
-      py = hop
-      tilt = Math.sin(age * 1.9) * 0.06
-    }
-    g.position.set(px, sillY + py + (SIZE / 2) * 0.92, 0.12)
-    g.rotation.z = tilt
-    g.scale.setScalar(scale * (hover ? 1.06 : 1))
-
-    // change pose now and then: looks around, waves, cheers
-    const want = m.leaving !== null ? 3 : age < 0.7 ? 0 : Math.floor(age / 2.8) % 3
-    if (want !== pose.current) {
-      pose.current = want
-      material.map = textures[want]
-      material.needsUpdate = true
-    }
-  })
-
-  return (
-    <group ref={group} visible={false}>
-      <mesh
-        material={material}
-        onClick={(e) => {
-          e.stopPropagation()
-          shooMagpie()
-        }}
-        onPointerOver={() => {
-          setHover(true)
-          document.body.style.cursor = 'pointer'
-        }}
-        onPointerOut={() => {
-          setHover(false)
-          document.body.style.cursor = ''
-        }}
-      >
-        <planeGeometry args={[SIZE, SIZE]} />
-      </mesh>
-    </group>
   )
 }
