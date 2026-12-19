@@ -359,8 +359,18 @@ button.link:hover { transform: none; }
   padding: 14px 16px 10px;
   border-radius: 6px;
   background: repeating-linear-gradient(#fffdf6 0 27px, #e4dcf3 27px 28px);
-  border-left: 3px solid var(--mem);
+  border: 1.5px solid rgba(58, 42, 74, 0.12);
   box-shadow: 0 4px 10px rgba(58, 42, 74, 0.08);
+}
+.entry h4::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--mem);
+  vertical-align: 1px;
 }
 .entry h4 { margin: 0 0 4px; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .entry p { margin: 0 0 6px; font-family: var(--serif); font-size: 1.02rem; line-height: 28px; white-space: pre-wrap; }
