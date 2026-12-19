@@ -1,0 +1,81 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { MathUtils, Vector3, type Group } from 'three'
+import { cam } from '../cam'
+import { useStore } from '../store'
+import { ItemModel } from './ItemModel'
+
+const PITCH_MIN = -0.6
+const PITCH_MAX = 0.55
+
+/** Fixed-position camera: drag (mouse or touch) or arrow keys to look around. Also carries the held item. */
+export function CameraRig() {
+  const { camera, gl } = useThree()
+  const heldRef = useRef<Group>(null)
+  const held = useStore((s) => s.held)
+  const heldKind = useStore((s) => (s.held ? s.items[s.held].kind : null))
+  const offset = useMemo(() => new Vector3(), [])
+
+  useEffect(() => {
+    const el = gl.domElement
+    el.style.touchAction = 'none'
+    let dragging = false
+    let lx = 0
+    let ly = 0
+    const down = (e: PointerEvent) => {
+      dragging = true
+      lx = e.clientX
+      ly = e.clientY
+    }
+    const move = (e: PointerEvent) => {
+      if (!dragging || useStore.getState().phase !== 'idle') return
+      cam.targetYaw += (e.clientX - lx) * 0.0045
+      cam.targetPitch = MathUtils.clamp(cam.targetPitch + (e.clientY - ly) * 0.0035, PITCH_MIN, PITCH_MAX)
+      lx = e.clientX
+      ly = e.clientY
+    }
+    const up = () => (dragging = false)
+    const key = (e: KeyboardEvent) => {
+      if (useStore.getState().phase !== 'idle') return
+      if (e.key === 'ArrowLeft') cam.targetYaw += 0.25
+      if (e.key === 'ArrowRight') cam.targetYaw -= 0.25
+      if (e.key === 'ArrowUp') cam.targetPitch = Math.min(PITCH_MAX, cam.targetPitch + 0.15)
+      if (e.key === 'ArrowDown') cam.targetPitch = Math.max(PITCH_MIN, cam.targetPitch - 0.15)
+    }
+    el.addEventListener('pointerdown', down)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('keydown', key)
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('keydown', key)
+    }
+  }, [gl])
+
+  useFrame((state, dt) => {
+    if (useStore.getState().phase === 'idle') {
+      cam.yaw = MathUtils.damp(cam.yaw, cam.targetYaw, 9, dt)
+      cam.pitch = MathUtils.damp(cam.pitch, cam.targetPitch, 9, dt)
+    }
+    camera.position.copy(cam.pos)
+    camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ')
+
+    const g = heldRef.current
+    if (g) {
+      const bob = Math.sin(state.clock.elapsedTime * 2) * 0.012
+      offset.set(0.42, -0.36 + bob, -1).applyQuaternion(camera.quaternion)
+      g.position.copy(camera.position).add(offset)
+      g.quaternion.copy(camera.quaternion)
+      g.rotateX(0.35)
+      g.rotateY(-0.6)
+    }
+  })
+
+  return (
+    <group ref={heldRef} scale={0.5}>
+      {held && heldKind && <ItemModel kind={heldKind} />}
+    </group>
+  )
+}

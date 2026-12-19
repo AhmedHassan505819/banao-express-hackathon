@@ -1,0 +1,89 @@
+import { useCursor } from '@react-three/drei'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useRef, useState } from 'react'
+import { MathUtils, type Group } from 'three'
+import { ROOMS, WALLS, type DoorDef } from '../rooms'
+import { useStore } from '../store'
+import { travel } from '../travel'
+import { Label } from './Label'
+import { Ink, Toon } from './toon'
+
+const W = 1.2
+const H = 2.3
+
+export function Door({ door, color }: { door: DoorDef; color: string }) {
+  const { pos, rot } = WALLS[door.wall]
+  const hinge = useRef<Group>(null)
+  const [hovered, setHovered] = useState(false)
+  const idle = useStore((s) => s.phase === 'idle')
+  const open = useStore((s) => s.openingDoor === door.to)
+  const target = ROOMS[door.to]
+  useCursor(hovered && idle)
+
+  useFrame((_, dt) => {
+    if (!hinge.current) return
+    const want = open ? -1.7 : hovered && idle ? -0.12 : 0
+    hinge.current.rotation.y = MathUtils.damp(hinge.current.rotation.y, want, open ? 3.5 : 8, dt)
+  })
+
+  const click = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    if (e.delta > 6) return
+    setHovered(false)
+    travel(door)
+  }
+
+  return (
+    <group position={pos} rotation={[0, rot, 0]}>
+      {/* light from the next room, seen when the door swings open */}
+      <mesh position={[0, H / 2, 0.01]}>
+        <planeGeometry args={[W, H]} />
+        <meshBasicMaterial color={target.glow} />
+      </mesh>
+
+      {/* frame */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * (W / 2 + 0.06), H / 2, 0.06]}>
+          <boxGeometry args={[0.12, H + 0.12, 0.12]} />
+          <Toon color="#ffffff" />
+          <Ink thickness={0.012} />
+        </mesh>
+      ))}
+      <mesh position={[0, H + 0.06, 0.06]}>
+        <boxGeometry args={[W + 0.24, 0.12, 0.12]} />
+        <Toon color="#ffffff" />
+        <Ink thickness={0.012} />
+      </mesh>
+
+      {/* panel on a hinge at its left edge */}
+      <group ref={hinge} position={[-W / 2, 0, 0.05]}>
+        <group
+          position={[W / 2, H / 2, 0]}
+          onClick={click}
+          onPointerOver={(e) => (e.stopPropagation(), setHovered(true))}
+          onPointerOut={() => setHovered(false)}
+        >
+          <mesh>
+            <boxGeometry args={[W, H, 0.06]} />
+            <Toon color={color} emissive={hovered && idle ? '#2a1a10' : '#000000'} />
+            <Ink thickness={0.012} />
+          </mesh>
+          {[0.45, -0.35].map((y) => (
+            <mesh key={y} position={[0, y, 0.035]}>
+              <boxGeometry args={[W * 0.7, 0.75, 0.02]} />
+              <Toon color={color} />
+              <Ink thickness={0.006} />
+            </mesh>
+          ))}
+          <mesh position={[W / 2 - 0.15, -0.05, 0.07]}>
+            <sphereGeometry args={[0.05, 16, 12]} />
+            <Toon color="#f6c453" />
+            <Ink thickness={0.006} />
+          </mesh>
+        </group>
+      </group>
+
+      <Label text={target.name} position={[0, H + 0.4, 0.15]} hot={hovered && idle} />
+    </group>
+  )
+}
