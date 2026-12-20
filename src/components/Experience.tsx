@@ -12,7 +12,9 @@ import { useLayout, useStore } from '../store'
 import { CameraRig } from './CameraRig'
 import { Door } from './Door'
 import { Item } from './Item'
-import { Mochi } from './Mochi'
+import { Ball } from './Ball'
+import { Pet } from './Pet'
+import { isSolid } from '../petWorld'
 import { Decor, LIGHT_ONLY } from './Furniture'
 import { useHome } from '../home'
 import { homeFx } from '../homeFx'
@@ -192,7 +194,7 @@ export function Experience({ live = true }: { live?: boolean }) {
         <RoomShell layout={layout} />
 
         {layout.decor.map((d, i) => (
-          <Decor key={`${room}-decor-${i}`} room={room} index={i} name={d.model} accent={def.accent} position={d.pos} rotation={[0, d.rot ?? 0, 0]} lampKeys={lampKeys} />
+          <Decor key={`${room}-decor-${i}`} room={room} index={i} name={d.model} accent={def.accent} position={d.pos} rotation={[0, d.rot ?? 0, 0]} lampKeys={lampKeys} userData={isSolid(d.model, d.pos[1]) ? { solid: true } : undefined} />
         ))}
         {layout.doors.map((d) => (
           <Door key={`${room}-${d.wall}-${d.to}`} door={d} color={def.accent} />
@@ -206,7 +208,11 @@ export function Experience({ live = true }: { live?: boolean }) {
             <Item key={`${room}-${m.id}`} memory={m} slot={layout.slots[m.slot]} />
           ))}
       </Suspense>
-      <Suspense fallback={null}><Mochi /></Suspense>
+      <Suspense fallback={null}>
+        <Pet kind="mochi" />
+        <Pet kind="dango" />
+        <Ball />
+      </Suspense>
 
       <EffectComposer multisampling={low ? 2 : 4}>
         <N8AO halfRes quality={low ? 'performance' : 'medium'} aoRadius={0.45} distanceFalloff={0.6} intensity={2.4} color="#2a1a30" />

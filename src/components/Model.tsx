@@ -31,6 +31,7 @@ export const MODELS = [
   'wardrobe',
   'memory_jar',
   'mochi',
+  'dango',
   'dresser',
   'wall_frames',
   'wall_clock',

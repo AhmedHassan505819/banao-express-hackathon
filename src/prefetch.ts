@@ -8,8 +8,8 @@ import { getLayout, useStore } from './store'
  * so walking into another room finds its furniture already there.
  */
 
-/** Always somewhere on screen: Mochi, the robin and the side tables memories stand on. */
-const ALWAYS: ModelName[] = ['mochi', 'songbird', 'side_table']
+/** Always somewhere on screen: the pets, the robin and the side tables memories stand on. */
+const ALWAYS: ModelName[] = ['mochi', 'dango', 'songbird', 'side_table']
 
 /** Everything room `id` shows: its furniture and the memories kept in it. */
 export function modelsFor(id: string): ModelName[] {

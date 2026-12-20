@@ -238,6 +238,31 @@ export const sfx = {
       }
     }),
 
+  /** One bite of a treat. */
+  nom: () =>
+    play((g, t) => {
+      burst(g, { kind: 'pink', freq: rand(800, 1200), q: 1.6, at: t, decay: 0.06, gain: 0.15 })
+      tone(g, { f0: rand(280, 340), f1: 190, type: 'triangle', at: t, decay: 0.06, gain: 0.05 })
+    }),
+
+  /** Dango's little bark: two bright yips. */
+  yip: (n = 2) =>
+    play((g, t) => {
+      for (let i = 0; i < n; i++) {
+        const f = rand(620, 760)
+        tone(g, { f0: f, f1: f * 1.5, type: 'triangle', at: t + i * 0.16, attack: 0.008, decay: 0.09, gain: 0.11, wet: 0.15 })
+        burst(g, { kind: 'pink', freq: 1400, q: 2, at: t + i * 0.16, decay: 0.04, gain: 0.05 })
+      }
+    }),
+
+  /** A rubber ball hitting the floor. */
+  bounce: (hard: number) =>
+    play((g, t) => {
+      const k = Math.min(1, Math.max(0.08, hard))
+      tone(g, { f0: rand(160, 200) + k * 60, f1: 90, type: 'sine', at: t, decay: 0.07 + k * 0.05, gain: 0.08 + k * 0.22 })
+      burst(g, { kind: 'pink', freq: 700, q: 1.2, at: t, decay: 0.03, gain: 0.04 + k * 0.08 })
+    }),
+
   /** Happy squeak, rising. */
   happy: () =>
     play((g, t) => {

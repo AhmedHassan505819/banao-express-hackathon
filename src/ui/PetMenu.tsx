@@ -1,42 +1,45 @@
 import { Heart, Lock, X } from 'lucide-react'
 import { useEffect } from 'react'
-import { fullness, heartsOf, TRICKS, usePet } from '../pet'
+import { fullness, heartsOf, PETS, TRICKS, usePet } from '../pet'
 import { useStore } from '../store'
 import { useNow } from '../useNow'
 import { mascot } from './icons'
 
-/** What you can do with Mochi. Opens when Mochi is clicked; tricks unlock as you grow closer. */
+/** What you can do with a pet. Opens when one is clicked; tricks unlock as you grow closer. */
 export function PetMenu() {
   const open = usePet((s) => s.menu)
-  const xp = usePet((s) => s.xp)
-  const fedAt = usePet((s) => s.fedAt)
+  const bond = usePet((s) => (s.menu ? s.bond[s.menu] : null))
+  const xp = bond?.xp ?? 0
+  const fedAt = bond?.fedAt ?? 0
   const phase = useStore((s) => s.phase)
-  const now = useNow(30_000, open)
+  const now = useNow(30_000, !!open)
   const hearts = heartsOf(xp)
   const tummy = fullness(fedAt, now)
 
   useEffect(() => {
     if (!open) return
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && usePet.getState().setMenu(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && usePet.getState().setMenu(null)
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [open])
   useEffect(() => {
-    if (phase !== 'idle') usePet.getState().setMenu(false)
+    if (phase !== 'idle') usePet.getState().setMenu(null)
   }, [phase])
 
   if (!open) return null
   const mood = tummy < 0.25 ? 'Hungry' : hearts >= 4 ? 'Adores you' : hearts >= 2 ? 'Happy' : 'Curious about you'
 
   return (
-    <aside className="pet-menu" aria-label="Mochi">
+    <aside className="pet-menu" aria-label={PETS[open].name}>
       <header>
-        <img src={mascot(tummy < 0.25 ? 'mochi-peek' : 'mochi-heart')} alt="" />
+        <img src={open === 'dango' ? `${import.meta.env.BASE_URL}mascot/dango.webp` : mascot(tummy < 0.25 ? 'mochi-peek' : 'mochi-heart')} alt="" />
         <div>
-          <h2>Mochi</h2>
-          <p>{mood}</p>
+          <h2>{PETS[open].name}</h2>
+          <p>
+            {PETS[open].blurb} · {mood}
+          </p>
         </div>
-        <button className="icon-btn" aria-label="Close" onClick={() => usePet.getState().setMenu(false)}>
+        <button className="icon-btn" aria-label="Close" onClick={() => usePet.getState().setMenu(null)}>
           <X size={15} strokeWidth={2.5} />
         </button>
       </header>
@@ -57,7 +60,7 @@ export function PetMenu() {
         {TRICKS.map((t) => {
           const locked = hearts < t.hearts
           return (
-            <button key={t.id} className={locked ? 'ghost locked' : 'ghost'} disabled={locked} onClick={() => usePet.getState().act(t.id)}>
+            <button key={t.id} className={locked ? 'ghost locked' : 'ghost'} disabled={locked} onClick={() => usePet.getState().act(t.id, open)}>
               {locked && <Lock size={13} strokeWidth={2.5} aria-hidden />}
               {t.label}
               {locked && <small>{t.hearts} {t.hearts === 1 ? 'heart' : 'hearts'}</small>}

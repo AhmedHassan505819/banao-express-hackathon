@@ -28,8 +28,6 @@ const ADD: Record<Memory['kind'], () => void> = {
 
 const PET: Partial<Record<PetAction, () => void>> = {
   pet: sfx.purr,
-  feed: sfx.munch,
-  fetch: sfx.whistle,
   dig: sfx.dig,
   dance: sfx.dance,
   nap: sfx.yawn,

@@ -1750,6 +1750,117 @@ def mochi():
     return 0.007
 
 
+def dango():
+    """Dango, a round little pup, ~0.48 m long, standing on the origin and facing +z.
+
+    Pivots the site animates: body_pivot (bob/lean: body, head, tail), head_pivot (nod/tilt), ear_l/ear_r_pivot
+    (flop), eye_l/eye_r_pivot (blink), tongue_pivot (scale y to pant), tail_pivot (wag on y),
+    leg_fl/leg_fr/leg_bl/leg_br_pivot (swing x at the hip to walk; not on body_pivot, so paws stay planted).
+    """
+    coat, cream = mat("Coat", "#f2c08a"), mat("Cream", "#fff2df")
+    ear_m, nose_m = mat("CoatDark", "#b97a4e"), mat("Nose", "#3a2a4a")
+    eye_m, hi_m = mat("Eye", "#2a1f33"), mat("GlowEye", "#ffffff")
+    blush_m, mouth_m = mat("Blush", "#ffb3c1"), mat("Mouth", "#3a2a4a")
+    tongue_m, collar_m, tag_m = mat("Tongue", "#ff8fa3"), mat("Collar", "#e0475f"), mat("Tag", "#f3c04f")
+
+    HC, HX, HY, HZ = (0, 0.37, 0.12), 0.125, 0.112, 0.105  # head centre and half sizes
+
+    def head_z(x, y, out=0.0):
+        k = 1 - (x / HX) ** 2 - ((y - HC[1]) / HY) ** 2
+        return HC[2] + HZ * math.sqrt(max(k, 0)) + out
+
+    MC, MX, MY, MZ = (0, 0.335, 0.2), 0.065, 0.045, 0.05  # muzzle
+
+    def muzzle_z(x, y, out=0.0):
+        k = 1 - (x / MX) ** 2 - ((y - MC[1]) / MY) ** 2
+        return MC[2] + MZ * math.sqrt(max(k, 0)) + out
+
+    # legs: short and stubby, hinged at the hip
+    legs = []
+    for name, x, z in (("fl", -0.066, 0.075), ("fr", 0.066, 0.075), ("bl", -0.07, -0.11), ("br", 0.07, -0.11)):
+        lp = pivot(f"leg_{name}_pivot", (x, 0.15, z))
+        leg = _ball(f"leg_{name}", 1, (x, 0.085, z), coat, scale=(0.036, 0.04, 0.07), segs=24)
+        paw = _ball(f"paw_{name}", 1, (x, 0.024, z + 0.01), cream, scale=(0.04, 0.048, 0.025), segs=24)
+        attach(lp, leg, paw)
+        legs.append(lp)
+
+    body = _ball("body", 1, (0, 0.2, -0.02), coat, scale=(0.115, 0.165, 0.105), segs=36)
+    chest = _ball("chest", 1, (0, 0.2, 0.1), cream, scale=(0.085, 0.06, 0.085), segs=32)
+    collar = torus("collar", 0.082, 0.012, (0, 0.285, 0.085), collar_m, rot=(radians(25), 0, 0), ink=0.004)
+    tag = cyl("tag", 0.017, 0.006, (0, 0.232, 0.17), tag_m, bevel=0.002, rot=(radians(90), 0, 0), ink=0.003)
+
+    # head
+    head = _ball("head", 1, HC, coat, scale=(HX, HZ, HY), segs=40)
+    tufts = [_ball(f"tuft_{i}", r, (x, y, z), coat, scale=(1, 0.8, 0.7), segs=20)
+             for i, (x, y, z, r) in enumerate([(-0.012, 0.472, 0.13, 0.026), (0.016, 0.474, 0.115, 0.022)])]
+    muzzle = _ball("muzzle", 1, MC, cream, scale=(MX, MZ, MY), segs=32)
+    nose = _ball("nose", 1, (0, 0.353, 0.247), nose_m, scale=(0.021, 0.013, 0.014), ink=0.003, segs=20)
+    nose_hi = _ball("nose_shine", 0.0045, (-0.006, 0.36, 0.258), hi_m, ink=0, segs=10)
+    mouth_pts = []
+    for i in range(13):
+        t = -1 + i / 6
+        x, y = 0.022 * t, 0.327 - 0.008 * abs(math.sin(math.pi * t))
+        mouth_pts.append((x, y, muzzle_z(x, y, 0.001)))
+    mouth = tube("mouth", mouth_pts, 0.0026, mouth_m, ink=0)
+    tp_ = pivot("tongue_pivot", (0, 0.32, muzzle_z(0, 0.32)))
+    tongue = _ball("tongue", 1, (0, 0.305, muzzle_z(0, 0.31, -0.006)), tongue_m, scale=(0.016, 0.01, 0.019),
+                   ink=0.003, segs=20)
+    attach(tp_, tongue)
+
+    EX, EYE_Y = 0.052, 0.388
+    eye_pivots = []
+    for side, s in (("l", -1), ("r", 1)):
+        x = s * EX
+        z = head_z(x, EYE_Y, -0.004)
+        yaw = math.atan2(x, z - HC[2])
+        ep = pivot(f"eye_{side}_pivot", (x, EYE_Y, z))
+        eye = _ball(f"eye_{side}", 1, (x, EYE_Y, z), eye_m, scale=(0.021, 0.012, 0.028), rot=(0, 0, yaw), ink=0,
+                    segs=28)
+
+        def on_eye(dx, depth):
+            return x + depth * math.sin(yaw) + dx * math.cos(yaw), z + depth * math.cos(yaw) - dx * math.sin(yaw)
+        hx, hz = on_eye(-0.007, 0.008)
+        hi = _ball(f"eye_shine_{side}", 0.007, (hx, EYE_Y + 0.01, hz), hi_m, ink=0, segs=16)
+        hx, hz = on_eye(0.008, 0.008)
+        hi2 = _ball(f"eye_shine2_{side}", 0.0033, (hx, EYE_Y - 0.011, hz), hi_m, ink=0, segs=12)
+        attach(ep, eye, hi, hi2)
+        eye_pivots.append(ep)
+
+    blushes = []
+    for s in (-1, 1):
+        x, y = s * 0.088, 0.348
+        z = head_z(x, y, -0.003)
+        blushes.append(_ball(f"blush_{s}", 1, (x, y, z), blush_m, scale=(0.022, 0.007, 0.012),
+                             rot=(0, 0, math.atan2(x, z - HC[2])), ink=0, segs=20))
+
+    # floppy ears hinged at the top of the head
+    ear_pivots = []
+    for side, s in (("l", -1), ("r", 1)):
+        hx, hy, hz = s * 0.104, 0.446, 0.105
+        a = radians(25)
+        ep = pivot(f"ear_{side}_pivot", (hx, hy, hz))
+        ear = _ball(f"ear_{side}", 1, (hx + s * math.sin(a) * 0.066, hy - math.cos(a) * 0.066, hz), ear_m,
+                    scale=(0.022, 0.05, 0.076), rot=(0, -s * a, 0), segs=28)
+        attach(ep, ear)
+        ear_pivots.append(ep)
+
+    hp = pivot("head_pivot", (0, 0.29, 0.1))
+    attach(hp, head, *tufts, muzzle, nose, nose_hi, mouth, tp_, *eye_pivots, *blushes, *ear_pivots)
+
+    # curly tail
+    tl = pivot("tail_pivot", (0, 0.265, -0.145))
+    p0, c, p2 = (0.262, -0.13), (0.3, -0.24), (0.38, -0.19)
+    pts = [(0, (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p2[0],
+            (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p2[1]) for t in (i / 11 for i in range(12))]
+    tail = tube("tail", pts, 0.02, coat, ink=0.006)
+    tip = _ball("tail_tip", 0.027, (0, 0.388, -0.186), cream, segs=20)
+    attach(tl, tail, tip)
+
+    bp = pivot("body_pivot", (0, 0.12, 0))
+    attach(bp, body, chest, collar, tag, hp, tl)
+    return 0.007
+
+
 # ---------------------------------------------------------------- voice memory jar
 
 def _lathe(name, profile, m, steps=48):
@@ -1959,6 +2070,7 @@ ASSETS = {
     "globe": globe,
     "desk_lamp": desk_lamp,
     "songbird": songbird,
+    "dango": dango,
 }
 
 def build_all(assets):

@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import { MathUtils, Vector3 } from 'three'
 import { cam, EYE, shortest } from './cam'
-import { mochiAt } from './components/Mochi'
+import { petAt } from './petWorld'
 import { heightOf, type MemoryKind } from './memories'
 import { onWall } from './rooms'
 import { getLayout, useStore } from './store'
@@ -66,7 +66,7 @@ export function followMochi(side: 1 | -1): () => void {
   const lean = innerWidth > 900 ? -side * 0.32 : 0
   let raf = 0
   const tick = () => {
-    const d = mochiAt.clone().setY(0.3).sub(cam.pos)
+    const d = petAt.mochi.clone().setY(0.3).sub(cam.pos)
     if (d.lengthSq() > 0.04) {
       cam.targetYaw = shortest(cam.yaw, Math.atan2(-d.x, -d.z) + lean)
       cam.targetPitch = Math.max(-0.75, Math.atan2(d.y, Math.hypot(d.x, d.z)))
