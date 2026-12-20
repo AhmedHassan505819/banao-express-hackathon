@@ -1,10 +1,12 @@
-import { useProgress } from '@react-three/drei'
+import { PerformanceMonitor, useProgress } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import gsap from 'gsap'
 import { Map as MapIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PCFShadowMap } from 'three'
 import { initCloud, useAccount } from './cloud'
+import { prefetchHouse } from './prefetch'
+import { useQuality } from './quality'
 import { Experience } from './components/Experience'
 import { useStore, type Saved } from './store'
 import { faceWindow } from './tour'
@@ -22,13 +24,25 @@ import { SoundToggle } from './ui/SoundToggle'
 
 type Mode = 'landing' | 'onboarding' | 'house'
 
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
 export default function App() {
   const [mode, setMode] = useState<Mode>('landing')
   const [account, setAccount] = useState(false)
   const [firstName, setFirstName] = useState('')
   const before = useRef<Saved | null>(null) // the house as it was, in case onboarding is abandoned
   const { active, progress } = useProgress()
-  const loading = active || progress < 100
+  const loadingNow = active || progress < 100
+  // the first room being ready is what counts; later background fetches shouldn't bring the loader back
+  const [booted, setBooted] = useState(false)
+  useEffect(() => {
+    if (!loadingNow && !booted) setBooted(true)
+  }, [loadingNow, booted])
+  const loading = booted ? false : loadingNow
+  const low = useQuality((s) => s.low)
+  const dropQuality = useQuality((s) => s.drop)
+  const houseRoom = useStore((s) => s.room)
+  const houseRooms = useStore((s) => s.rooms)
   const roomName = useStore((s) => s.rooms[s.room]?.name ?? '')
   const houseName = useStore((s) => s.profile?.houseName ?? 'Sample house')
   const phase = useStore((s) => s.phase)
@@ -38,6 +52,14 @@ export default function App() {
   const user = useAccount((s) => s.user)
 
   useEffect(() => void initCloud(), [])
+
+  // with the first room on screen, fetch the rest of the house in the background (not mid-onboarding,
+  // where the room previews need the bandwidth)
+  useEffect(() => {
+    if (!booted || mode === 'onboarding') return
+    const id = setTimeout(prefetchHouse, 800)
+    return () => clearTimeout(id)
+  }, [booted, mode, houseRoom, houseRooms])
 
   // once inside, fetch the keepsake box (it carries the physics engine) while nothing else is happening
   useEffect(() => {
@@ -124,10 +146,12 @@ export default function App() {
       <Canvas
         flat
         shadows={{ type: PCFShadowMap }}
-        dpr={[1, 1.75]}
+        dpr={low ? [1, 1.5] : [1, 1.75]}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         camera={{ fov: 62, near: 0.05, far: 40 }}
       >
+        {/* step down for good if the frame rate keeps sagging */}
+        <PerformanceMonitor flipflops={2} onDecline={dropQuality} />
         <Experience live={inHouse} />
       </Canvas>
 
@@ -140,8 +164,8 @@ export default function App() {
             </span>
             <div className="hud-actions">
               <SoundToggle />
-              <button className="ghost" onClick={openPlan} disabled={phase !== 'idle'} aria-keyshortcuts="M">
-                <MapIcon size={16} strokeWidth={2.25} aria-hidden /> House plan
+              <button className="ghost plan-btn" onClick={openPlan} disabled={phase !== 'idle'} aria-keyshortcuts="M" aria-label="House plan" title="House plan">
+                <MapIcon size={16} strokeWidth={2.25} aria-hidden /> <span className="plan-label">House plan</span>
               </button>
               <button className="ghost house-btn" onClick={() => setAccount(true)} aria-label={`${houseName}: your house and account`}>
                 <span className="house-initial" aria-hidden>
@@ -159,7 +183,7 @@ export default function App() {
                   Carrying <b>{heldTitle}</b>. Click any glowing spot to put it down, here or in another room
                 </span>
               ) : (
-                <span>Drag to look around · Click a memory to open it · Click Mochi to play</span>
+                <span>{TOUCH ? 'Drag to look around · Tap a memory to open it · Tap Mochi to play' : 'Drag to look around · Click a memory to open it · Click Mochi to play'}</span>
               )}
             </footer>
           )}
@@ -175,7 +199,7 @@ export default function App() {
       {mode === 'landing' && (
         <Landing loading={loading} progress={progress} onBuild={build} onEnter={enter} onSample={sample} onSignIn={() => setAccount(true)} />
       )}
-      {mode === 'onboarding' && <Onboarding loading={loading} progress={progress} initialName={firstName} onBack={abandon} onDone={movedIn} />}
+      {mode === 'onboarding' && <Onboarding loading={loadingNow} progress={progress} initialName={firstName} onBack={abandon} onDone={movedIn} />}
       {account && <AccountDialog onClose={() => setAccount(false)} onNewHouse={() => build()} onSample={sample} />}
       <ConfirmDialog />
 

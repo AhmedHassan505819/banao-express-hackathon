@@ -700,6 +700,22 @@ textarea.caption { min-height: 3.2em; }
   .hud-bottom { bottom: 64px; }
   .hud-actions button { padding: 0.5em 0.8em; }
 }
+@media (max-width: 600px) {
+  .hud-top { padding: 12px; gap: 8px; }
+  .room-chip { font-size: 1rem; padding: 0.25em 0.7em; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .room-chip small { display: none; }
+  .hud-actions { gap: 6px; }
+  .sound-toggle { gap: 6px; }
+  .hud-actions button.plan-btn { padding: 0.5em 0.62em; line-height: 0; }
+  .plan-label { display: none; }
+  .fab { right: 12px; bottom: 14px; }
+  .blueprint { padding: 20px 10px; --cell: 88px; --gap: 8px; overflow-x: auto; }
+  .plan-room { padding: 6px; }
+  .plan-room .plan-icon { display: none; }
+  .plan-room b { font-size: 0.85rem; padding: 1px 4px; }
+  .plan-room small { font-size: 0.68rem; padding: 1px 4px; }
+  .plan-room .here { width: 38px; top: -16px; right: -10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .panel, .modal, .plan, .sleeper { animation: none; }
 }

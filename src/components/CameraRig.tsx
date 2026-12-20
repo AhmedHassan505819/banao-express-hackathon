@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { MathUtils, Vector3, type Group } from 'three'
+import { MathUtils, Vector3, type Group, type PerspectiveCamera } from 'three'
 import { cam } from '../cam'
 import { closeInspect } from '../inspect'
 import { heightOf } from '../memories'
@@ -59,12 +59,15 @@ export function CameraRig() {
   }, [gl])
 
   useFrame((state, dt) => {
+    if (import.meta.env.DEV) (window as unknown as { __gl?: unknown }).__gl = state.gl // renderer stats, for checking speed
     if (useStore.getState().phase === 'idle') {
       cam.yaw = MathUtils.damp(cam.yaw, cam.targetYaw, 9, dt)
       cam.pitch = MathUtils.damp(cam.pitch, cam.targetPitch, 9, dt)
     }
     camera.position.copy(cam.pos)
-    camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ')
+    // on a tall screen the taller view would be mostly ceiling: look a little lower
+    const tilt = -Math.max(0, (camera as PerspectiveCamera).fov - 62) * (Math.PI / 180) * 0.4
+    camera.rotation.set(cam.pitch + tilt, cam.yaw, 0, 'YXZ')
 
     const g = heldRef.current
     if (g) {

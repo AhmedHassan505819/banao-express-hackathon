@@ -1,10 +1,11 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-import { useFrame } from '@react-three/fiber'
-import { Suspense, useMemo, useRef } from 'react'
-import { DirectionalLight, PointLight, Vector3 } from 'three'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { DirectionalLight, MathUtils, PointLight, Vector3, type PerspectiveCamera } from 'three'
 import { ambient } from '../ambient'
+import { useQuality } from '../quality'
 import { WALLS } from '../rooms'
 import { useLayout, useStore } from '../store'
 import { CameraRig } from './CameraRig'
@@ -44,11 +45,36 @@ function Lamp({ pos, color, intensity, distance, flicker }: { pos: [number, numb
 }
 
 /** `live` is false while the landing page is up: the room is only a backdrop then. */
+/**
+ * The view keeps about the same width on any screen: held upright, a phone gets a taller field of
+ * view (to a point) instead of a slot of the room.
+ */
+function ResponsiveFov() {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera
+  const aspect = useThree((s) => s.size.width / s.size.height)
+  useEffect(() => {
+    const wide = 62
+    const across = 2 * Math.atan(Math.tan(MathUtils.degToRad(wide / 2)) * 1.25) // the width a 5:4 screen sees
+    const fov = aspect >= 1.25 ? wide : Math.min(92, MathUtils.radToDeg(2 * Math.atan(Math.tan(across / 2) / aspect)))
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }, [camera, aspect])
+  return null
+}
+
 export function Experience({ live = true }: { live?: boolean }) {
   const room = useStore((s) => s.room)
   const memories = useStore((s) => s.memories)
   const layout = useLayout()
   const sunLight = useRef<DirectionalLight>(null)
+  const low = useQuality((s) => s.low)
+  // a new map size only takes once the old shadow map is thrown away
+  useEffect(() => {
+    const shadow = sunLight.current?.shadow
+    if (!shadow?.map) return
+    shadow.map.dispose()
+    shadow.map = null
+  }, [low])
   const win = layout?.window ?? "north"
 
   // the sun comes in through this room's window
@@ -82,6 +108,7 @@ export function Experience({ live = true }: { live?: boolean }) {
       <ambientLight intensity={0.2} />
       <hemisphereLight args={['#fff8f0', def.floor, 0.5]} />
       <AmbientDriver />
+      <ResponsiveFov />
       <Soundscape live={live} />
       <directionalLight
         ref={sunLight}
@@ -89,7 +116,7 @@ export function Experience({ live = true }: { live?: boolean }) {
         intensity={2.4}
         color="#ffe4bd"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={low ? [1024, 1024] : [2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-radius={6}
@@ -134,8 +161,8 @@ export function Experience({ live = true }: { live?: boolean }) {
       </Suspense>
       <Suspense fallback={null}><Mochi /></Suspense>
 
-      <EffectComposer multisampling={4}>
-        <N8AO halfRes aoRadius={0.45} distanceFalloff={0.6} intensity={2.4} color="#2a1a30" />
+      <EffectComposer multisampling={low ? 2 : 4}>
+        <N8AO halfRes quality={low ? 'performance' : 'medium'} aoRadius={0.45} distanceFalloff={0.6} intensity={2.4} color="#2a1a30" />
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.5} />
         <Vignette offset={0.3} darkness={0.4} />
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />

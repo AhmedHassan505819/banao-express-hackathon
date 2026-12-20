@@ -396,7 +396,11 @@
   font-size: 0.875rem;
 }
 .house-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 600px) { .house-name { display: none; } }
+@media (max-width: 600px) {
+  .house-name { display: none; }
+  .house-btn { padding: 4px; }
+  .coach { left: 12px; bottom: 80px; width: calc(100vw - 24px); }
+}
 
 .modal.account { width: min(460px, 92vw); }
 .account-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

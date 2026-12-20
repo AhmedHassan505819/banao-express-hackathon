@@ -1,7 +1,8 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame, type ThreeElements } from '@react-three/fiber'
 import { useMemo } from 'react'
-import { Color, FrontSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Group, type Material, type Object3D } from 'three'
+import { BufferAttribute, BufferGeometry, Color, FrontSide, Matrix4, type InterleavedBufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Group, type Material, type Object3D } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { uniforms } from '../ambient'
 import { INK } from './toon'
 
@@ -72,7 +73,14 @@ export const MODELS = [
 export type ModelName = (typeof MODELS)[number]
 
 const url = (name: ModelName) => `${import.meta.env.BASE_URL}models/${name}.glb`
-MODELS.forEach((m) => useGLTF.preload(url(m)))
+
+const asked = new Set<ModelName>()
+/** Start fetching and parsing a model before anything needs it (once). */
+export function preloadModel(name: ModelName) {
+  if (asked.has(name)) return
+  asked.add(name)
+  useGLTF.preload(url(name))
+}
 
 // The Blender shell has flipped normals, so with normal culling only its silhouette shows: the ink outline.
 const inkMaterial = new MeshBasicMaterial({ color: INK, side: FrontSide })
@@ -133,36 +141,109 @@ function swaying(m: Material) {
   return s
 }
 
+/** A plain float copy of an attribute: compressed models store some as small integers, which can't merge with floats. */
+function toFloat(a: BufferAttribute | InterleavedBufferAttribute) {
+  const out = new Float32Array(a.count * a.itemSize)
+  for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k)
+  return new BufferAttribute(out, a.itemSize)
+}
+
+// Parts the code moves or swaps keep their own meshes; everything else in a model is merged.
+const KEEP = /_pivot$|^padlock$|^photo$/
+// Mochi is animated part by part, so it is left exactly as modelled.
+const UNMERGED: readonly string[] = ['mochi']
+
 /**
- * Clone of a Blender model with physically-based materials. "Accent" / "AccentLight" take `accent`
+ * Merge a model's static meshes into one per material, so a bookshelf of forty books costs a handful
+ * of draw calls instead of eighty (each part also has an ink-outline twin). Parts under a node the
+ * code moves stay separate, and so does anything mirrored (merging would flip its faces inside out).
+ */
+function mergeStatic(root: Object3D) {
+  root.updateMatrixWorld(true)
+  const inv = new Matrix4().copy(root.matrixWorld).invert()
+  const groups = new Map<string, { material: Material; cast: boolean; ink: boolean; meshes: Mesh[] }>()
+  root.traverse((o) => {
+    if (!(o instanceof Mesh) || Array.isArray(o.material) || o.userData.photo) return
+    for (let p: Object3D | null = o; p && p !== root; p = p.parent) if (KEEP.test(p.name)) return
+    if (o.matrixWorld.determinant() < 0) return
+    const key = `${o.material.uuid}|${o.castShadow}`
+    let g = groups.get(key)
+    if (!g) groups.set(key, (g = { material: o.material, cast: o.castShadow, ink: o.material === inkMaterial, meshes: [] }))
+    g.meshes.push(o)
+  })
+  const m = new Matrix4()
+  for (const g of groups.values()) {
+    if (g.meshes.length < 2) continue
+    // every piece must carry the same attributes, as floats, all indexed or none
+    const names = Object.keys(g.meshes[0].geometry.attributes).filter((a) => g.meshes.every((mesh) => a in mesh.geometry.attributes))
+    let geos = g.meshes.map((mesh) => {
+      const geo = new BufferGeometry()
+      for (const a of names) geo.setAttribute(a, toFloat(mesh.geometry.getAttribute(a)))
+      if (mesh.geometry.index) geo.setIndex(mesh.geometry.index.clone())
+      return geo.applyMatrix4(m.multiplyMatrices(inv, mesh.matrixWorld))
+    })
+    if (geos.some((geo) => geo.index) && geos.some((geo) => !geo.index)) geos = geos.map((geo) => (geo.index ? geo.toNonIndexed() : geo))
+    const merged = mergeGeometries(geos)
+    geos.forEach((geo) => geo.dispose())
+    if (!merged) continue
+    const mesh = new Mesh(merged, g.material)
+    mesh.castShadow = g.cast
+    mesh.receiveShadow = !g.ink
+    if (g.ink) mesh.raycast = () => {}
+    root.add(mesh)
+    for (const old of g.meshes) old.parent?.remove(old)
+  }
+}
+
+const prepared = new Map<string, Group>()
+
+/** The model with this accent, materials assigned and static parts merged; made once, then cloned. */
+function prepare(scene: Group, name: ModelName, accent?: string) {
+  const key = `${name}|${accent ?? ''}`
+  const hit = prepared.get(key)
+  if (hit) return hit
+  const root = scene.clone(true)
+  const accentColor = accent ? new Color(accent) : null
+  const accentLight = accentColor ? accentColor.clone().lerp(new Color('#ffffff'), 0.5) : null
+  root.traverse((o) => {
+    if (!(o instanceof Mesh)) return
+    const src = o.material as MeshStandardMaterial
+    const n = src.name
+    if (n.startsWith('Ink')) {
+      o.material = inkMaterial
+      o.castShadow = false
+      o.receiveShadow = false
+      o.raycast = () => {} // outlines should not catch clicks
+      return
+    }
+    // thin cords and lit bulbs throw speckled, distracting shadows across the walls
+    o.castShadow = !(n.startsWith('Cord') || n.startsWith('Glow') || n.startsWith('Glass'))
+    o.receiveShadow = true
+    if (n.startsWith('Photo')) {
+      o.userData.photo = src.color.getHex() // each copy gets its own material (see useModel)
+      o.material = new MeshStandardMaterial({ color: src.color, roughness: 0.4, metalness: 0 })
+    } else if (n === 'AccentLight' && accentLight) o.material = shared(n, accentLight, src.side)
+    else if (n === 'Accent' && accentColor) o.material = shared(n, accentColor, src.side)
+    else o.material = shared(n, src.color, src.side)
+  })
+  if (SWAYS.includes(name)) root.traverse((o) => o instanceof Mesh && !o.userData.photo && (o.material = swaying(o.material as Material)))
+  if (!UNMERGED.includes(name)) mergeStatic(root)
+  prepared.set(key, root)
+  return root
+}
+
+/**
+ * Copy of a Blender model with physically-based materials. "Accent" / "AccentLight" take `accent`
  * (a room or memory colour). "Photo" gets its own material so each frame can show a different picture.
+ * Copies share geometry and materials, so a room full of them stays light.
  */
 export function useModel(name: ModelName, accent?: string): Group {
   const { scene } = useGLTF(url(name))
   return useMemo(() => {
-    const root = scene.clone(true)
-    const accentColor = accent ? new Color(accent) : null
-    const accentLight = accentColor ? accentColor.clone().lerp(new Color('#ffffff'), 0.5) : null
+    const root = prepare(scene, name, accent).clone(true)
     root.traverse((o) => {
-      if (!(o instanceof Mesh)) return
-      const src = o.material as MeshStandardMaterial
-      const n = src.name
-      if (n.startsWith('Ink')) {
-        o.material = inkMaterial
-        o.castShadow = false
-        o.receiveShadow = false
-        o.raycast = () => {} // outlines should not catch clicks
-        return
-      }
-      // thin cords and lit bulbs throw speckled, distracting shadows across the walls
-      o.castShadow = !(n.startsWith('Cord') || n.startsWith('Glow') || n.startsWith('Glass'))
-      o.receiveShadow = true
-      if (n.startsWith('Photo')) o.material = new MeshStandardMaterial({ color: src.color, roughness: 0.4, metalness: 0 })
-      else if (n === 'AccentLight' && accentLight) o.material = shared(n, accentLight, src.side)
-      else if (n === 'Accent' && accentColor) o.material = shared(n, accentColor, src.side)
-      else o.material = shared(n, src.color, src.side)
+      if (o instanceof Mesh && o.userData.photo !== undefined) o.material = new MeshStandardMaterial({ color: o.userData.photo, roughness: 0.4, metalness: 0 })
     })
-    if (SWAYS.includes(name)) root.traverse((o) => o instanceof Mesh && (o.material = swaying(o.material as Material)))
     return root
   }, [scene, accent, name])
 }
