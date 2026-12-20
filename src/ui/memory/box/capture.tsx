@@ -1,4 +1,4 @@
-import { ArrowLeft, Camera, Images, Mic, PenLine, RotateCcw, Square, Sticker, X } from 'lucide-react'
+import { ArrowLeft, Camera, Images, Mic, PenLine, RotateCcw, Smile, Square, Sticker, SwitchCamera, X } from 'lucide-react'
 import { sfx } from '../../../sound/sfx'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { KEEPSAKES, keepsakeUrl, type KeepsakeId, type Thing } from '../../../memories'
@@ -16,11 +16,15 @@ type Draft =
 
 export type NewThing = Omit<Thing, 'id' | 'at'>
 
+type Facing = 'user' | 'environment'
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
 const MAX_VIDEO = 60 * 1024 * 1024
 
 /** "Add to the box": take a photo, pick one, record your voice, write a note or choose a little keepsake. */
 export function AddSheet({ onAdd, onClose }: { onAdd: (t: NewThing) => void; onClose: () => void }) {
   const [mode, setMode] = useState<Mode>('menu')
+  const [facing, setFacing] = useState<Facing>('environment')
   const [draft, setDraftRaw] = useState<Draft>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -110,11 +114,12 @@ export function AddSheet({ onAdd, onClose }: { onAdd: (t: NewThing) => void; onC
   if (mode === 'menu') {
     body = (
       <div className="box-options">
-        <Option icon={<Camera size={22} />} title="Take a photo" sub="Snap it now" onClick={() => setMode('camera')} />
+        <Option icon={<Camera size={22} />} title="Take a photo" sub="Snap it now" onClick={() => (setFacing('environment'), setMode('camera'))} />
+        <Option icon={<Smile size={22} />} title="Take a selfie" sub="Turn the camera on you" onClick={() => (setFacing('user'), setMode('camera'))} />
         <Option icon={<Images size={22} />} title="Photo or video" sub="From your device" onClick={() => pickFile('media')} />
         <Option icon={<Mic size={22} />} title="Voice note" sub="Say it out loud" onClick={() => setMode('voice')} />
         <Option icon={<PenLine size={22} />} title="Write a note" sub="In your own hand" onClick={() => setMode('note')} />
-        <Option icon={<Sticker size={22} />} title="A keepsake" sub="Tickets, shells, roses" onClick={() => setMode('keepsake')} wide />
+        <Option icon={<Sticker size={22} />} title="A keepsake" sub="Tickets, shells, roses" onClick={() => setMode('keepsake')} />
       </div>
     )
   } else if (mode === 'camera') {
@@ -132,7 +137,7 @@ export function AddSheet({ onAdd, onClose }: { onAdd: (t: NewThing) => void; onC
         </div>
       </>
     ) : (
-      <CameraShot onShot={(blob) => setDraft({ kind: 'photo', blob, url: URL.createObjectURL(blob) })} onFallback={() => pickFile('media')} />
+      <CameraShot facing={facing} onFlip={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} onShot={(blob) => setDraft({ kind: 'photo', blob, url: URL.createObjectURL(blob) })} onFallback={() => pickFile('media')} />
     )
   } else if (mode === 'file') {
     body = draft && 'url' in draft && (
@@ -189,7 +194,7 @@ export function AddSheet({ onAdd, onClose }: { onAdd: (t: NewThing) => void; onC
 
   const titles: Record<Mode, string> = {
     menu: 'Add to the box',
-    camera: 'Take a photo',
+    camera: facing === 'user' ? 'Take a selfie' : 'Take a photo',
     file: draft?.kind === 'video' ? 'A video' : 'A photo',
     voice: 'Voice note',
     note: 'Write a note',
@@ -233,12 +238,18 @@ function Option({ icon, title, sub, onClick, wide }: { icon: ReactNode; title: s
   )
 }
 
-/** Live camera in an instant-photo frame. Stops the camera as soon as it closes. */
-function CameraShot({ onShot, onFallback }: { onShot: (b: Blob) => void; onFallback: () => void }) {
+/**
+ * Live camera in an instant-photo frame. Stops the camera as soon as it closes.
+ * `facing` picks the back camera or the selfie one; a front camera is shown and kept mirrored,
+ * the way you see yourself. The flip button only shows when there is a second camera to flip to.
+ */
+function CameraShot({ facing, onFlip, onShot, onFallback }: { facing: Facing; onFlip: () => void; onShot: (b: Blob) => void; onFallback: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const [state, setState] = useState<'starting' | 'live' | 'denied'>('starting')
   const [flash, setFlash] = useState(0)
+  const [mirror, setMirror] = useState(facing === 'user')
+  const [canFlip, setCanFlip] = useState(TOUCH)
 
   useEffect(() => {
     let live = true
@@ -246,11 +257,19 @@ function CameraShot({ onShot, onFallback }: { onShot: (b: Blob) => void; onFallb
       setState('denied')
       return
     }
+    setState('starting')
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
+      .getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
       .then((s) => {
         if (!live) return s.getTracks().forEach((t) => t.stop())
         stream.current = s
+        // a laptop webcam often doesn't say which way it faces: it faces you
+        const said = s.getVideoTracks()[0]?.getSettings().facingMode
+        setMirror(said ? said === 'user' : facing === 'user' || !TOUCH)
+        void navigator.mediaDevices
+          .enumerateDevices?.()
+          .then((d) => live && setCanFlip(d.filter((x) => x.kind === 'videoinput').length > 1))
+          .catch(() => undefined)
         const v = video.current
         if (v) {
           v.srcObject = s
@@ -264,7 +283,7 @@ function CameraShot({ onShot, onFallback }: { onShot: (b: Blob) => void; onFallb
       stream.current?.getTracks().forEach((t) => t.stop())
       stream.current = null
     }
-  }, [])
+  }, [facing])
 
   const shoot = () => {
     const v = video.current
@@ -273,7 +292,9 @@ function CameraShot({ onShot, onFallback }: { onShot: (b: Blob) => void; onFallb
     const side = Math.min(v.videoWidth, v.videoHeight)
     const c = document.createElement('canvas')
     c.width = c.height = Math.min(1200, side)
-    c.getContext('2d')!.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, c.width, c.height)
+    const g = c.getContext('2d')!
+    if (mirror) g.setTransform(-1, 0, 0, 1, c.width, 0)
+    g.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, c.width, c.height)
     setFlash((f) => f + 1)
     c.toBlob(
       (b) => {
@@ -300,12 +321,20 @@ function CameraShot({ onShot, onFallback }: { onShot: (b: Blob) => void; onFallb
   return (
     <>
       <div className="box-finder live">
-        <video ref={video} muted playsInline />
+        <video ref={video} muted playsInline style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
         {state === 'starting' && <span className="box-finder-wait">Waking the camera…</span>}
         {flash > 0 && <span key={flash} className="box-flash" />}
       </div>
-      <div className="box-row center">
-        <button className="box-shutter" onClick={shoot} disabled={state !== 'live'} aria-label="Take the photo" />
+      <div className="box-row box-cam-row">
+        <span />
+        <button className="box-shutter" onClick={shoot} disabled={state !== 'live'} aria-label={facing === 'user' ? 'Take the selfie' : 'Take the photo'} />
+        {canFlip ? (
+          <button className="ghost box-flip" onClick={onFlip} disabled={state === 'starting'} aria-label={facing === 'user' ? 'Use the back camera' : 'Turn the camera on you'}>
+            <SwitchCamera size={18} /> {facing === 'user' ? 'Back camera' : 'Selfie'}
+          </button>
+        ) : (
+          <span />
+        )}
       </div>
     </>
   )

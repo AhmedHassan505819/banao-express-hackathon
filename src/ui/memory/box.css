@@ -241,6 +241,8 @@
 .box-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .box-row.end { justify-content: flex-end; }
 .box-row.center { justify-content: center; }
+.box-cam-row { display: grid; grid-template-columns: 1fr auto 1fr; }
+.box-flip { justify-self: end; }
 .box-row .ghost { border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); }
 .box-drop { padding: 0.65em 1.6em; }
 
