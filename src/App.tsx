@@ -1,11 +1,15 @@
 import { PerformanceMonitor, useProgress } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import gsap from 'gsap'
-import { Map as MapIcon } from 'lucide-react'
+import { Map as MapIcon, Share2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PCFShadowMap } from 'three'
 import { initCloud, useAccount } from './cloud'
 import { prefetchHouse } from './prefetch'
+import { loadVisit } from './share'
+import { VISIT } from './visit'
+import { BurnFlash, VisitDoor } from './ui/Visit'
+import { ShareDialog } from './ui/ShareDialog'
 import { useQuality } from './quality'
 import { Experience } from './components/Experience'
 import { useStore, type Saved } from './store'
@@ -23,12 +27,24 @@ import { PetMenu } from './ui/PetMenu'
 import { SkyMenu } from './ui/SkyMenu'
 import { SoundToggle } from './ui/SoundToggle'
 
-type Mode = 'landing' | 'onboarding' | 'house'
+type Mode = 'landing' | 'onboarding' | 'house' | 'visit'
 
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
 export default function App() {
-  const [mode, setMode] = useState<Mode>('landing')
+  const [mode, setMode] = useState<Mode>(VISIT ? 'visit' : 'landing')
+  const [sharing, setSharing] = useState(false)
+  const [visit, setVisit] = useState<'loading' | 'ready' | 'missing'>('loading')
+
+  // opened from a share link: fetch that house (kept apart from this browser's own)
+  useEffect(() => {
+    if (!VISIT) return
+    document.body.classList.add('visiting')
+    loadVisit().then(
+      (ok) => setVisit(ok ? 'ready' : 'missing'),
+      () => setVisit('missing'),
+    )
+  }, [])
   const [account, setAccount] = useState(false)
   const [firstName, setFirstName] = useState('')
   const before = useRef<Saved | null>(null) // the house as it was, in case onboarding is abandoned
@@ -51,6 +67,7 @@ export default function App() {
   const heldTitle = useStore((s) => (s.held ? s.memories[s.held]?.title : null))
   const count = useStore((s) => Object.values(s.memories).filter((m) => m.room === s.room).length)
   const user = useAccount((s) => s.user)
+  const visitOwner = useStore((s) => s.profile?.name ?? '')
 
   useEffect(() => void initCloud(), [])
 
@@ -166,15 +183,26 @@ export default function App() {
             <div className="hud-actions">
               <SkyMenu />
               <SoundToggle />
+              {!VISIT && (
+                <button className="ghost share-btn" onClick={() => setSharing(true)} aria-label="Share your house" title="Share your house">
+                  <Share2 size={16} strokeWidth={2.25} aria-hidden /> <span className="plan-label">Share</span>
+                </button>
+              )}
               <button className="ghost plan-btn" onClick={openPlan} disabled={phase !== 'idle'} aria-keyshortcuts="M" aria-label="House plan" title="House plan">
                 <MapIcon size={16} strokeWidth={2.25} aria-hidden /> <span className="plan-label">House plan</span>
               </button>
-              <button className="ghost house-btn" onClick={() => setAccount(true)} aria-label={`${houseName}: your house and account`}>
-                <span className="house-initial" aria-hidden>
-                  {(user?.name ?? houseName).slice(0, 1).toUpperCase()}
-                </span>
-                <span className="house-name">{houseName}</span>
-              </button>
+              {VISIT ? (
+                <a className="ghost-link own-house" href="/">
+                  Build your own
+                </a>
+              ) : (
+                <button className="ghost house-btn" onClick={() => setAccount(true)} aria-label={`${houseName}: your house and account`}>
+                  <span className="house-initial" aria-hidden>
+                    {(user?.name ?? houseName).slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="house-name">{houseName}</span>
+                </button>
+              )}
             </div>
           </header>
 
@@ -185,19 +213,25 @@ export default function App() {
                   Carrying <b>{heldTitle}</b>. Click any glowing spot to put it down, here or in another room
                 </span>
               ) : (
-                <span>{TOUCH ? 'Drag to look around · Tap a memory to open it · Tap Mochi to play' : 'Drag to look around · Click a memory to open it · Click Mochi to play'}</span>
+                <span>
+                  {VISIT && <b>Visiting {houseName} · </b>}
+                  {TOUCH ? 'Drag to look around · Tap a memory to open it · Tap Mochi to play' : 'Drag to look around · Click a memory to open it · Click Mochi to play'}
+                </span>
               )}
             </footer>
           )}
 
-          <CreateMemory />
+          {!VISIT && <CreateMemory />}
           <MemoryPanel />
           <HousePlan />
           <PetMenu />
-          <Coach />
+          {!VISIT && <Coach />}
         </>
       )}
 
+      {mode === 'visit' && <VisitDoor state={visit} houseName={houseName} owner={visitOwner} onEnter={enter} />}
+      {sharing && <ShareDialog onClose={() => setSharing(false)} />}
+      <BurnFlash />
       {mode === 'landing' && (
         <Landing loading={loading} progress={progress} onBuild={build} onEnter={enter} onSample={sample} onSignIn={() => setAccount(true)} />
       )}

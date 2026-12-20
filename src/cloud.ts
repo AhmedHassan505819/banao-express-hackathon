@@ -3,6 +3,7 @@ import { get as idbGet, set as idbSet } from 'idb-keyval'
 import { create } from 'zustand'
 import { useStore, type Saved } from './store'
 import { confirmDialog } from './ui/Confirm'
+import { safePath, VISIT } from './visit'
 
 /**
  * Optional accounts. Without Supabase keys the house lives only in this browser, which is the
@@ -32,9 +33,28 @@ const toUser = (u: User) => ({
   name: (u.user_metadata?.full_name as string | undefined) ?? (u.user_metadata?.name as string | undefined) ?? (u.email ?? '').split('@')[0],
 })
 
+/** Call one of the server functions in supabase/locks-and-shares.sql (open to guests too). */
+export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  if (!cloudEnabled) throw new Error('The cloud is not set up')
+  const s = await sb()
+  const { data, error } = await s.rpc(fn, args)
+  if (error) throw error
+  return data as T
+}
+
+/** Put a file in the public bucket of shared houses (already there counts as done). */
+export async function uploadShared(path: string, blob: Blob) {
+  const s = await sb()
+  const { error } = await s.storage.from('shared').upload(path, blob, { contentType: blob.type || 'application/octet-stream', upsert: false })
+  if (error && !/exists|duplicate/i.test(error.message)) throw error
+}
+
+const sharedUrl = (id: string) => `${URL_}/storage/v1/object/public/shared/${VISIT}/${safePath(id)}`
+
 let started = false
 export async function initCloud() {
-  if (!cloudEnabled || started) return
+  // visiting someone else's house: never mix it into this person's own account
+  if (!cloudEnabled || started || VISIT) return
   started = true
   const s = await sb()
   s.auth.onAuthStateChange((_event, session) => {
@@ -107,6 +127,10 @@ async function push(uid: string) {
 
 /** Fetch a photo or recording this device doesn't have yet. */
 export async function fetchRemoteBlob(id: string): Promise<Blob | null> {
+  if (VISIT && cloudEnabled) {
+    const r = await fetch(sharedUrl(id)).catch(() => null)
+    return r?.ok ? await r.blob() : null
+  }
   const user = useAccount.getState().user
   if (!cloudEnabled || !user) return null
   const s = await sb()

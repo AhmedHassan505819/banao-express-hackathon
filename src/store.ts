@@ -1,8 +1,10 @@
+import { delMany } from 'idb-keyval'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { VISIT } from './visit'
 import { scatter, startingHouse } from './seed'
 import { cellKey, demoHouse, layoutRoom, MAX_ROOMS, neighbour, TEMPLATES, WALL_ORDER, type Cell, type PaletteId, type Room, type TemplateId, type Wallpaper } from './house'
-import { demoMemories, KIND_INFO, uid, isLocked, isSealed, type BoxStyle, type Memory, type MemoryKind, type Pose, type Thing } from './memories'
+import { demoMemories, KIND_INFO, uid, isLocked, isSealed, isVaulted, type Vault, type BoxStyle, type Memory, type MemoryKind, type Pose, type Thing } from './memories'
 import { deleteMedia } from './media'
 import { deletePhoto } from './photos'
 import type { RoomId } from './rooms'
@@ -42,7 +44,7 @@ interface State {
   place: (room: RoomId, slot: number) => void
   /** Make a new memory and put it in your hands. */
   create: (kind: MemoryKind, title: string, color: string, style?: BoxStyle) => string | null
-  update: (id: string, patch: Partial<Pick<Memory, 'title' | 'color'>>) => void
+  update: (id: string, patch: Partial<Pick<Memory, 'title' | 'color' | 'intent'>>) => void
   /** Returns the new thing's id (null if the memory can't be changed). */
   addThing: (id: string, thing: Omit<Thing, 'id' | 'at'> & { at?: number }) => string | null
   editThing: (id: string, thingId: string, patch: Partial<Omit<Thing, 'id'>>) => void
@@ -50,6 +52,8 @@ interface State {
   setPoses: (id: string, poses: Record<string, Pose>) => void
   removeThing: (id: string, thingId: string) => void
   seal: (id: string, unlockAt: number) => void
+  /** Lock a memory away (its things replaced by `things`, usually none) or open it again. */
+  setVault: (id: string, vault: Vault | undefined, things: Thing[], openedWith?: string[]) => void
   remove: (id: string) => void
 
   /** Build a room on an empty cell next to the house. */
@@ -79,7 +83,7 @@ interface State {
 }
 
 /** Sealed capsules that are still locked cannot be changed. */
-const editable = (m?: Memory) => !!m && !isSealed(m)
+const editable = (m?: Memory) => !!m && !isSealed(m) && !isVaulted(m)
 
 export const useStore = create<State>()(
   persist(
@@ -169,6 +173,9 @@ export const useStore = create<State>()(
           patchMemory(id, (mm) => ({ ...mm, sealedAt: Date.now(), unlockAt }))
         },
 
+        setVault: (id, vault, things, openedWith) =>
+          patchMemory(id, (mm) => ({ ...mm, vault, things, ...(openedWith ? { openedWith } : {}) })),
+
         remove: (id) => {
           const m = get().memories[id]
           if (!m || isLocked(m)) return
@@ -176,6 +183,7 @@ export const useStore = create<State>()(
             void deletePhoto(t.photo)
             void deleteMedia(t.video ?? t.audio)
           })
+          if (m.vault && 'blobs' in m.vault) m.vault.blobs.forEach((b) => void delMany([`sealed:${b}`]))
           const next = { ...get().memories }
           delete next[id]
           set({ memories: next, held: get().held === id ? null : get().held })
@@ -281,7 +289,9 @@ export const useStore = create<State>()(
       }
     },
     {
-      name: 'memory-house-v2',
+      // a visit to someone's shared house lives only in this tab, apart from your own house
+      name: VISIT ? `memory-house-visit-${VISIT}` : 'memory-house-v2',
+      storage: createJSONStorage(() => (VISIT ? sessionStorage : localStorage)),
       version: 4,
       partialize: (s): Saved => ({ profile: s.profile, room: s.room, rooms: s.rooms, memories: s.memories, held: s.held }),
       // v2 houses had three fixed rooms: keep their memories, rehoused on the new furniture

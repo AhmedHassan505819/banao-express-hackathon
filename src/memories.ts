@@ -63,6 +63,20 @@ export type ThingShape = 'polaroid' | 'film' | 'cassette' | 'note' | 'sticker'
 export const shapeOf = (t: Thing): ThingShape =>
   t.video ? 'film' : t.audio ? 'cassette' : t.photo ? 'polaroid' : t.sticker ? 'sticker' : 'note'
 
+/**
+ * A lock on a memory, on top of whatever kind it is. Friend and riddle locks keep the memory's
+ * contents encrypted (see vault.ts): `cipher` holds its things, and each photo, video or voice
+ * note in it is stored as an encrypted copy under "sealed:<id>". A burn lock isn't encrypted: the
+ * memory can be read one last time, and is gone once it's closed.
+ */
+export type Vault =
+  | { kind: 'friends'; lockId: string; secret: string; needed: number; question: string; cipher: string; iv: string; blobs: string[]; at: number }
+  | { kind: 'riddle'; question: string; salt: string; cipher: string; iv: string; blobs: string[]; at: number }
+  | { kind: 'burn'; at: number }
+export type VaultKind = Vault['kind']
+/** Locked away: its contents can't be read or changed until it's opened. */
+export const isVaulted = (m: Pick<Memory, 'vault'>) => !!m.vault && m.vault.kind !== 'burn'
+
 export interface Memory {
   id: string
   kind: MemoryKind
@@ -75,6 +89,11 @@ export interface Memory {
   things: Thing[]
   sealedAt?: number // time capsules only
   unlockAt?: number
+  vault?: Vault
+  /** Made from an idea that ends in a lock: the close-up nudges toward it once something's inside. */
+  intent?: VaultKind
+  /** Who said yes when a friend lock was opened (kept as a little record). */
+  openedWith?: string[]
 }
 
 export const KIND_INFO: Record<

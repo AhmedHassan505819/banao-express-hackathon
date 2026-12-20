@@ -59,7 +59,7 @@ export function CameraRig() {
   }, [gl])
 
   useFrame((state, dt) => {
-    if (import.meta.env.DEV) (window as unknown as { __gl?: unknown }).__gl = state.gl // renderer stats, for checking speed
+    if (import.meta.env.DEV) Object.assign(window, { __gl: state.gl, __scene: state.scene }) // renderer stats and scene, for checking
     if (useStore.getState().phase === 'idle') {
       cam.yaw = MathUtils.damp(cam.yaw, cam.targetYaw, 9, dt)
       cam.pitch = MathUtils.damp(cam.pitch, cam.targetPitch, 9, dt)

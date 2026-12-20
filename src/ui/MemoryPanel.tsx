@@ -6,6 +6,7 @@ import {
   formatDate,
   isLocked,
   isSealed,
+  isVaulted,
   KEEPSAKES,
   keepsakeUrl,
   KIND_INFO,
@@ -19,6 +20,7 @@ import { useStore } from '../store'
 import { confirmDialog } from './Confirm'
 import { KIND_ICON, mascot } from './icons'
 import { useNow } from '../useNow'
+import { BurnGate, LockedView } from './locks/LockedView'
 
 /** Hidden while a capsule is still locked; reappears by itself the moment it opens. */
 function DeleteButton({ m, onClick }: { m: Memory; onClick: () => void }) {
@@ -35,8 +37,11 @@ function DeleteButton({ m, onClick }: { m: Memory; onClick: () => void }) {
 export function MemoryPanel() {
   const m = useStore((s) => (s.inspecting ? s.memories[s.inspecting] : null))
   if (!m) return null
+  if (isVaulted(m)) return <LockedView m={m} key={`${m.id}-locked`} />
   const View = VIEWS[m.kind]
-  if (View) return <Suspense fallback={null}><View m={m} key={m.id} /></Suspense>
+  const view = View ? <Suspense fallback={null}><View m={m} key={m.id} /></Suspense> : <LegacyPanel m={m} />
+  if (m.vault?.kind === 'burn') return <BurnGate m={m} key={`${m.id}-burn`}>{view}</BurnGate>
+  if (View) return view
   return <LegacyPanel m={m} />
 }
 

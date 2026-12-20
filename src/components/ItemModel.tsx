@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { CanvasTexture, Color, MathUtils, Mesh, SRGBColorSpace, TextureLoader, type MeshStandardMaterial, type Object3D, type Texture } from 'three'
-import { isLocked, isSealed, modelOf, type Memory } from '../memories'
+import { Box3, CanvasTexture, Color, MathUtils, Matrix4, Mesh, Vector3, SRGBColorSpace, TextureLoader, type MeshStandardMaterial, type Object3D, type Texture } from 'three'
+import { isLocked, isSealed, isVaulted, modelOf, type Memory } from '../memories'
 import { usePhotoUrl } from '../photos'
 import { useNow } from '../useNow'
 import { useModel } from './Model'
@@ -46,6 +46,25 @@ export function ItemModel({ memory, open = false }: { memory: Memory; open?: boo
   const sealed = isSealed(memory)
   const now = useNow(1000, sealed)
   const locked = isLocked(memory, now)
+  const vaulted = isVaulted(memory)
+  // the front of the object, where a padlock or wax seal hangs
+  const front = useMemo(() => {
+    // measured relative to the model itself, wherever it stands in the house
+    const b = new Box3()
+    const m = new Matrix4()
+    root.traverse((o) => o.updateMatrix())
+    root.traverse((o) => {
+      const g = (o as Mesh).geometry
+      if (!(o as Mesh).isMesh || !g) return
+      if (!g.boundingBox) g.computeBoundingBox()
+      m.copy(o.matrix)
+      for (let p = o.parent; p && p !== root; p = p.parent) m.premultiply(p.matrix)
+      if (o !== root) b.union(g.boundingBox!.clone().applyMatrix4(m))
+    })
+    if (b.isEmpty()) return { at: new Vector3(0, 0.1, 0.1), size: 1 }
+    const w = Math.min(b.max.x - b.min.x, (b.max.y - b.min.y) * 1.6)
+    return { at: new Vector3((b.min.x + b.max.x) / 2, b.min.y + (b.max.y - b.min.y) * 0.5, b.max.z + 0.006), size: MathUtils.clamp(w / 0.22, 1.2, 3) }
+  }, [root])
 
   const parts = useMemo(() => {
     const find = (n: string) => root.getObjectByName(n) as Object3D | undefined
@@ -85,7 +104,7 @@ export function ItemModel({ memory, open = false }: { memory: Memory; open?: boo
   }, [url, parts.photo])
 
   useFrame((_, dt) => {
-    const canOpen = open && !(memory.kind === 'capsule' && locked)
+    const canOpen = open && !(memory.kind === 'capsule' && locked) && !vaulted
     if (parts.lid) parts.lid.rotation.x = MathUtils.damp(parts.lid.rotation.x, canOpen ? -1.95 : 0, 5, dt)
     if (parts.cover) parts.cover.rotation.z = MathUtils.damp(parts.cover.rotation.z, canOpen ? 2.95 : 0, 5, dt)
     if (parts.padlock) {
@@ -98,6 +117,8 @@ export function ItemModel({ memory, open = false }: { memory: Memory; open?: boo
   return (
     <>
       <primitive object={root} />
+      {vaulted && <Padlock at={front.at} size={front.size} shake={open} />}
+      {memory.vault?.kind === 'burn' && <WaxSeal at={front.at} size={front.size} />}
       {memory.kind === 'jar' && <Fireflies count={memory.things.filter((t) => t.audio).length} color={memory.color} />}
     </>
   )
@@ -127,5 +148,41 @@ function Fireflies({ count, color }: { count: number; color: string }) {
         </mesh>
       ))}
     </>
+  )
+}
+
+/** A little brass padlock on a memory locked with friends or a riddle. */
+function Padlock({ at, size, shake }: { at: Vector3; size: number; shake: boolean }) {
+  const ref = useRef<Object3D>(null)
+  useFrame(() => {
+    if (ref.current) ref.current.rotation.z = shake ? Math.sin(performance.now() / 45) * 0.15 : 0
+  })
+  return (
+    <group position={at} scale={size}>
+      <group ref={ref}>
+        <mesh position={[0, 0.026, 0.004]} castShadow>
+          <torusGeometry args={[0.014, 0.0035, 8, 20, Math.PI]} />
+          <meshStandardMaterial color="#c9ced6" metalness={0.8} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 0.006, 0.006]} castShadow>
+          <boxGeometry args={[0.04, 0.034, 0.014]} />
+          <meshStandardMaterial color="#d9a441" metalness={0.75} roughness={0.32} />
+        </mesh>
+        <mesh position={[0, 0.006, 0.0135]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.0045, 0.0045, 0.002, 12]} />
+          <meshStandardMaterial color="#3a2a4a" roughness={0.6} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+/** A red wax seal: this one burns after reading. */
+function WaxSeal({ at, size }: { at: Vector3; size: number }) {
+  return (
+    <mesh position={at} scale={size} rotation={[Math.PI / 2, 0, 0]} castShadow>
+      <cylinderGeometry args={[0.022, 0.024, 0.008, 18]} />
+      <meshStandardMaterial color="#b3322a" roughness={0.45} emissive="#5a0e08" emissiveIntensity={0.3} />
+    </mesh>
   )
 }

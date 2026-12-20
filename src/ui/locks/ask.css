@@ -1,0 +1,44 @@
+/* the page a friend opens from a lock link */
+.ask-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 20px 16px 32px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(244, 166, 184, 0.35), rgba(244, 166, 184, 0) 60%),
+    var(--paper-2);
+  overflow-y: auto;
+}
+.ask-brand {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.45em 1em;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 0 rgba(58, 42, 74, 0.3);
+}
+.ask-card {
+  position: relative;
+  width: min(480px, 100%);
+  margin-top: 40px;
+  padding: 44px 24px 24px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 26px;
+  box-shadow: 0 6px 0 var(--ink);
+  text-align: center;
+  animation: pop-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.ask-card h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.4rem, 5vw, 1.75rem); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.ask-title { color: #b8456a; }
+.ask-loading { margin: 10px 0; color: var(--muted); }
+.ask-cta { color: var(--ink); font-weight: 700; font-size: var(--t-small); text-underline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .ask-card { animation: none; } }

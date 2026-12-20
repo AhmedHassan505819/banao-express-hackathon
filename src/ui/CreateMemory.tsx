@@ -1,10 +1,20 @@
 import { Gift, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { BOX_STYLES, boxImage, KIND_INFO, type BoxStyle, type MemoryKind } from '../memories'
+import { BOX_STYLES, boxImage, KIND_INFO, type BoxStyle, type MemoryKind, type VaultKind } from '../memories'
 import { useStore } from '../store'
 import { KIND_ICON } from './icons'
 
 const KINDS: MemoryKind[] = ['box', 'diary', 'capsule', 'frame', 'jar']
+
+/** Ready-made ideas: a kind, a name, and sometimes the lock it's meant to end up behind. */
+const IDEAS: { label: string; kind: MemoryKind; style?: BoxStyle; title: string; color: string; intent?: VaultKind }[] = [
+  { label: 'Things from my ex', kind: 'box', style: 'shoebox', title: 'Things from my ex', color: '#8f7a9e', intent: 'friends' },
+  { label: 'Unsent letter', kind: 'diary', title: 'The letter I never sent', color: '#d98c8c', intent: 'burn' },
+  { label: 'Our secret', kind: 'box', style: 'tin', title: 'Our secret', color: '#6f9fb8', intent: 'riddle' },
+  { label: 'Inside jokes', kind: 'jar', title: 'Inside jokes', color: '#f2c45a' },
+  { label: 'Dear future me', kind: 'capsule', title: 'Dear future me', color: '#7fb59a' },
+  { label: 'Best day this year', kind: 'frame', title: 'Best day this year', color: '#e7a36b' },
+]
 const STYLES = Object.keys(BOX_STYLES) as BoxStyle[]
 
 export function CreateMemory() {
@@ -34,6 +44,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const [style, setStyle] = useState<BoxStyle>('gift')
   const [title, setTitle] = useState('')
   const [color, setColor] = useState(KIND_INFO.box.colors[0])
+  const [intent, setIntent] = useState<VaultKind | undefined>()
   const info = KIND_INFO[kind]
   const colors = kind === 'box' && !info.colors.includes(BOX_STYLES[style].color) ? [BOX_STYLES[style].color, ...info.colors.slice(0, 4)] : info.colors
 
@@ -44,7 +55,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   }, [onClose])
 
   const create = () => {
-    useStore.getState().create(kind, title, color, kind === 'box' ? style : undefined)
+    const id = useStore.getState().create(kind, title, color, kind === 'box' ? style : undefined)
+    if (id && intent) useStore.getState().update(id, { intent })
     onClose()
   }
 
@@ -52,7 +64,28 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="create-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="create-title">Keep a new memory</h2>
-        <div className="kinds">
+        <div className="field first ideas">
+          <span>Need an idea?</span>
+          <div className="chips">
+            {IDEAS.map((idea) => (
+              <button
+                key={idea.label}
+                className={title === idea.title ? 'on' : ''}
+                aria-pressed={title === idea.title}
+                onClick={() => {
+                  setKind(idea.kind)
+                  if (idea.style) setStyle(idea.style)
+                  setTitle(idea.title)
+                  setColor(idea.color)
+                  setIntent(idea.intent)
+                }}
+              >
+                {idea.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="kinds" style={{ marginTop: 18 }}>
           {KINDS.map((k) => {
             const Icon = KIND_ICON[k]
             return (
@@ -110,7 +143,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
             value={title}
             maxLength={60}
             placeholder={info.placeholder}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value)
+              setIntent(undefined)
+            }}
             onKeyDown={(e) => e.key === 'Enter' && create()}
           />
         </label>

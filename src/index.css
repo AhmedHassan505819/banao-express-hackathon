@@ -379,7 +379,7 @@ button.ghost.icon { position: relative; display: inline-grid; place-items: cente
 .field { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
 .field > span { font-weight: 600; font-size: var(--t-small); }
 .field.first { margin-top: 0; }
-.field input, .title-input, textarea {
+.field input, .title-input, textarea, .link-box input, .riddle-form input {
   font: inherit;
   color: var(--ink);
   background: #fff;
@@ -388,7 +388,7 @@ button.ghost.icon { position: relative; display: inline-grid; place-items: cente
   padding: 0.55em 0.8em;
   outline: none;
 }
-.field input:focus, textarea:focus, .title-input:focus { border-color: var(--ink); }
+.field input:focus, textarea:focus, .title-input:focus, .link-box input:focus, .riddle-form input:focus { border-color: var(--ink); }
 ::placeholder { color: #9a8fa8; opacity: 1; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }

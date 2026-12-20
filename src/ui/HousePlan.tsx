@@ -98,7 +98,7 @@ function Plan({ edit }: { edit: boolean }) {
             </p>
           </div>
           <div className="plan-actions">
-            <button className={edit ? '' : 'ghost'} aria-pressed={edit} onClick={() => setEdit(!edit)}>
+            <button className={`${edit ? '' : 'ghost'} plan-edit`} aria-pressed={edit} onClick={() => setEdit(!edit)}>
               {edit ? 'Done' : (
                 <>
                   <Pencil size={15} strokeWidth={2.25} aria-hidden /> Edit house

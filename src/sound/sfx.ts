@@ -314,4 +314,12 @@ export const sfx = {
     play((g, t) => {
       tone(g, { f0: 500, f1: 760, type: 'triangle', at: t, attack: 0.02, decay: 0.14, gain: 0.08 })
     }),
+
+  /** Burn after reading: a match strike, then a soft roar of flame that crackles out. */
+  burn: () =>
+    play((g, t) => {
+      burst(g, { freq: 3200, q: 1.5, at: t, decay: 0.08, gain: 0.22 })
+      burst(g, { kind: 'brown', filter: 'lowpass', freq: 900, at: t + 0.05, attack: 0.25, decay: 1.4, gain: 0.5, wet: 0.2 })
+      for (let i = 0; i < 14; i++) burst(g, { freq: rand(1800, 4200), q: 6, at: t + 0.15 + Math.random() * 1.3, decay: 0.02, gain: rand(0.04, 0.1) })
+    }),
 }
