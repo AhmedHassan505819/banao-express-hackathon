@@ -20,6 +20,7 @@ import { Landing } from './ui/Landing'
 import { MemoryPanel } from './ui/MemoryPanel'
 import { Onboarding } from './ui/Onboarding'
 import { PetMenu } from './ui/PetMenu'
+import { SkyMenu } from './ui/SkyMenu'
 import { SoundToggle } from './ui/SoundToggle'
 
 type Mode = 'landing' | 'onboarding' | 'house'
@@ -163,6 +164,7 @@ export default function App() {
               <small>{count === 1 ? '1 memory' : `${count} memories`}</small>
             </span>
             <div className="hud-actions">
+              <SkyMenu />
               <SoundToggle />
               <button className="ghost plan-btn" onClick={openPlan} disabled={phase !== 'idle'} aria-keyshortcuts="M" aria-label="House plan" title="House plan">
                 <MapIcon size={16} strokeWidth={2.25} aria-hidden /> <span className="plan-label">House plan</span>

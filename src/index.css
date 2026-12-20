@@ -175,6 +175,25 @@ button.link:hover { transform: none; }
 .hud-top > * { pointer-events: auto; }
 .hud-actions { display: flex; gap: 8px; }
 .sound-toggle { display: flex; gap: 4px; }
+.sky-menu { position: relative; display: flex; }
+.sky-pop {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 300px;
+  padding: 14px 14px 12px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 4px 0 var(--ink);
+  animation: pop-in 0.18s ease-out both;
+  transform-origin: top right;
+}
+.sky-pop h3 { margin: 12px 0 6px; font-size: var(--t-meta); font-weight: 700; color: var(--muted); }
+.sky-now { margin: 0; font-family: var(--font-display); font-size: var(--t-h3); font-weight: 600; line-height: 1.2; }
+.sky-pop .chips { gap: 6px; }
+.sky-pop .chips button { padding: 0.35em 0.75em; font-size: var(--t-small); }
+.sky-pop p.small { margin: 12px 0 0; }
 button.ghost.icon.off { color: rgba(58, 42, 74, 0.45); }
 button.ghost.icon.off::after {
   content: '';
@@ -708,6 +727,7 @@ textarea.caption { min-height: 3.2em; }
   .sound-toggle { gap: 6px; }
   .hud-actions button.plan-btn { padding: 0.5em 0.62em; line-height: 0; }
   .plan-label { display: none; }
+  .sky-pop { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; }
   .fab { right: 12px; bottom: 14px; }
   .blueprint { padding: 20px 10px; --cell: 88px; --gap: 8px; overflow-x: auto; }
   .plan-room { padding: 6px; }

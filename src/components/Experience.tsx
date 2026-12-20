@@ -3,9 +3,10 @@ import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three
 import { ToneMappingMode } from 'postprocessing'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
-import { DirectionalLight, MathUtils, PointLight, Vector3, type PerspectiveCamera } from 'three'
+import { AmbientLight, Color, DirectionalLight, HemisphereLight, MathUtils, PointLight, Vector3, type PerspectiveCamera } from 'three'
 import { ambient } from '../ambient'
 import { useQuality } from '../quality'
+import { sky } from '../sky'
 import { WALLS } from '../rooms'
 import { useLayout, useStore } from '../store'
 import { CameraRig } from './CameraRig'
@@ -33,13 +34,23 @@ const LAMPS = {
 }
 const LAMP_ORDER = Object.keys(LAMPS)
 
+/** Lamps matter more as the light outside fades. */
+const lampBoost = () => 1 + 1.1 * sky.night + 0.35 * sky.golden + 0.45 * sky.overcast * sky.day
+
+const SUN_DAY = new Color('#ffe4bd')
+const SUN_GOLD = new Color('#ffb27a')
+const MOON = new Color('#8fa6ff')
+const SKY_DAY = new Color('#fff8f0')
+const SKY_NIGHT = new Color('#7f8fcf')
+
 /** A point light; fire and candle flames flicker a little. */
 function Lamp({ pos, color, intensity, distance, flicker }: { pos: [number, number, number]; color: string; intensity: number; distance: number; flicker: number }) {
   const ref = useRef<PointLight>(null)
   useFrame(({ clock }) => {
-    if (!ref.current || !flicker) return
+    if (!ref.current) return
     const t = clock.elapsedTime
-    ref.current.intensity = intensity * (1 + flicker * (Math.sin(t * 7.3) * 0.06 + Math.sin(t * 13.1 + 1.7) * 0.05 + Math.sin(t * 23.7) * 0.03))
+    const wobble = flicker ? 1 + flicker * (Math.sin(t * 7.3) * 0.06 + Math.sin(t * 13.1 + 1.7) * 0.05 + Math.sin(t * 23.7) * 0.03) : 1
+    ref.current.intensity = intensity * wobble * lampBoost()
   })
   return <pointLight ref={ref} position={pos} color={color} intensity={intensity} distance={distance} decay={2} />
 }
@@ -94,9 +105,27 @@ export function Experience({ live = true }: { live?: boolean }) {
       })
   }, [layout])
 
-  // the sun dims while a cloud drifts across it
+  // the sun dims while a cloud drifts across it, warms at golden hour and gives way to moonlight;
+  // the room's fill light fades with it and a warm glow from the ceiling takes over after dark
+  const ambientRef = useRef<AmbientLight>(null)
+  const hemiRef = useRef<HemisphereLight>(null)
+  const nightGlow = useRef<PointLight>(null)
+  const scene = useThree((s) => s.scene)
   useFrame(() => {
-    if (sunLight.current) sunLight.current.intensity = 2.4 * (0.35 + 0.65 * ambient.sun)
+    const { day, golden, night, overcast } = sky
+    // the soft studio light that fills the room by day is most of what has to go at night
+    scene.environmentIntensity = (1 - 0.72 * night) * (1 - 0.18 * overcast * day)
+    const sun = sunLight.current
+    if (sun) {
+      sun.intensity = 2.4 * (0.35 + 0.65 * ambient.sun) * day * (1 - 0.6 * overcast) + 0.55 * night
+      sun.color.copy(SUN_DAY).lerp(SUN_GOLD, golden).lerp(MOON, night)
+    }
+    if (ambientRef.current) ambientRef.current.intensity = 0.2 - 0.12 * night
+    if (hemiRef.current) {
+      hemiRef.current.intensity = 0.5 * (1 - 0.65 * night) * (1 - 0.15 * overcast)
+      hemiRef.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, night)
+    }
+    if (nightGlow.current) nightGlow.current.intensity = 1.5 * night + 0.6 * overcast * day
   })
 
   if (!layout) return null
@@ -105,8 +134,10 @@ export function Experience({ live = true }: { live?: boolean }) {
   return (
     <>
       <color attach="background" args={[def.ceiling]} />
-      <ambientLight intensity={0.2} />
-      <hemisphereLight args={['#fff8f0', def.floor, 0.5]} />
+      <ambientLight ref={ambientRef} intensity={0.2} />
+      <hemisphereLight ref={hemiRef} args={['#fff8f0', def.floor, 0.5]} />
+      {/* always there (adding a light later would recompile every material), dark by day */}
+      <pointLight ref={nightGlow} position={[0, 3.1, 0]} color="#ffcf99" intensity={0} distance={11} decay={1.4} />
       <AmbientDriver />
       <ResponsiveFov />
       <Soundscape live={live} />

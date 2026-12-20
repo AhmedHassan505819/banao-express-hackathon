@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three'
-import { uniforms, WINDOW_LIGHT_GLSL } from '../ambient'
+import { sunColor, uniforms, WINDOW_LIGHT_GLSL } from '../ambient'
 
 /*
  * Sunlight through the window, all in the window's local space (glass at z = 0, +z into the room).
@@ -10,7 +10,6 @@ import { uniforms, WINDOW_LIGHT_GLSL } from '../ambient'
  * with the breeze, and it fades as the light travels. The floor patch and the dust use the same light.
  */
 
-const SUN_COLOR = new Color('#ffdcaa')
 
 interface Props {
   w: number
@@ -31,7 +30,7 @@ function common(p: Props) {
     ...uniforms,
     uSunDir: { value: p.sun.clone() },
     uWin: { value: new Vector3(p.w / 2, p.h / 2, p.y) },
-    uColor: { value: SUN_COLOR },
+    uColor: { value: sunColor },
   }
 }
 
@@ -106,7 +105,7 @@ function Shaft(p: Props) {
               acc += l * haze * streak * exp(-s * 0.3) * smoothstep(0.15, 0.9, s);
             }
           }
-          float light = acc * dt * uDensity * (0.25 + 0.75 * uSun * uSun);
+          float light = acc * dt * uDensity * (0.25 + 0.75 * uSun * uSun) * min(1.0, uSun * 2.5);
           gl_FragColor = vec4(uColor * light, 1.0);
         }`,
       transparent: true,
@@ -147,7 +146,7 @@ function FloorPatch(p: Props) {
         uniform vec3 uColor;
         varying vec3 vLocal;
         void main() {
-          float l = windowLight(vLocal) * (0.15 + 0.85 * uSun * uSun);
+          float l = windowLight(vLocal) * (0.15 + 0.85 * uSun * uSun) * min(1.0, uSun * 2.5);
           gl_FragColor = vec4(uColor * l * 0.85, 1.0);
         }`,
       transparent: true,
