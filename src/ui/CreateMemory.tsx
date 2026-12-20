@@ -1,4 +1,4 @@
-import { Gift, Plus } from 'lucide-react'
+import { Flame, Gift, KeyRound, LockOpen, Plus, Users, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BOX_STYLES, boxImage, KIND_INFO, type BoxStyle, type MemoryKind, type VaultKind } from '../memories'
 import { useStore } from '../store'
@@ -16,6 +16,14 @@ const IDEAS: { label: string; kind: MemoryKind; style?: BoxStyle; title: string;
   { label: 'Best day this year', kind: 'frame', title: 'Best day this year', color: '#e7a36b' },
 ]
 const STYLES = Object.keys(BOX_STYLES) as BoxStyle[]
+
+/** How it's kept: open, or behind one of the locks. The lock itself is set once something's inside. */
+const KEEPS: { id: VaultKind | 'open'; name: string; blurb: string; icon: LucideIcon }[] = [
+  { id: 'open', name: 'Open', blurb: 'Yours to open any time.', icon: LockOpen },
+  { id: 'friends', name: "Friends' approval", blurb: 'Opens only once your friends say yes.', icon: Users },
+  { id: 'riddle', name: 'Riddle lock', blurb: 'Opens with an answer only the right people know.', icon: KeyRound },
+  { id: 'burn', name: 'Burn after reading', blurb: 'Read it once, then it burns away.', icon: Flame },
+]
 
 export function CreateMemory() {
   const phase = useStore((s) => s.phase)
@@ -143,10 +151,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
             value={title}
             maxLength={60}
             placeholder={info.placeholder}
-            onChange={(e) => {
-              setTitle(e.target.value)
-              setIntent(undefined)
-            }}
+            onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && create()}
           />
         </label>
@@ -158,6 +163,24 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
               <button key={c} className={c === color ? 'on' : ''} style={{ background: c }} aria-label={`Colour ${c}`} onClick={() => setColor(c)} />
             ))}
           </div>
+        </div>
+
+        <div className="field">
+          <span>How it's kept</span>
+          <div className="keeps" role="radiogroup" aria-label="How it's kept">
+            {KEEPS.map((k) => {
+              const on = (intent ?? 'open') === k.id
+              const Icon = k.icon
+              return (
+                <button key={k.id} role="radio" aria-checked={on} className={`keep-card${on ? ' on' : ''}`} onClick={() => setIntent(k.id === 'open' ? undefined : k.id)}>
+                  <Icon size={17} strokeWidth={2.25} aria-hidden />
+                  <b>{k.name}</b>
+                  <small>{k.blurb}</small>
+                </button>
+              )
+            })}
+          </div>
+          {intent && <p className="keep-note">Put something inside first, then {intent === 'burn' ? 'set it to burn' : 'lock it'} from the memory's footer.</p>}
         </div>
 
         <div className="modal-actions">

@@ -354,6 +354,27 @@ button.ghost.icon { position: relative; display: inline-grid; place-items: cente
 .kind-card small, .template-card small { grid-column: 1 / -1; font-weight: 400; color: var(--muted); font-size: var(--t-meta); line-height: 1.35; margin-top: 4px; }
 .kind-card:hover, .template-card:hover { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
 .kind-card.on, .template-card.on { border-color: var(--ink); background: #fff0f5; box-shadow: 2px 2px 0 var(--ink); }
+.keeps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.keep-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  justify-items: start;
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 9px 12px;
+  box-shadow: none;
+  font-weight: 400;
+}
+.keep-card b { font-weight: 700; font-size: var(--t-small); }
+.keep-card small { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-meta); line-height: 1.3; margin-top: 2px; }
+.keep-card:hover { border-color: var(--ink); }
+.keep-card.on { border-color: var(--ink); background: #fff0f5; box-shadow: 2px 2px 0 var(--ink); }
+.keep-note { margin: 8px 0 0; font-size: var(--t-meta); color: var(--muted); }
 .kind-icon {
   width: 36px;
   height: 36px;
