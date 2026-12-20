@@ -1,5 +1,5 @@
 import { PerformanceMonitor, useProgress } from '@react-three/drei'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import gsap from 'gsap'
 import { Map as MapIcon, Share2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -90,9 +90,12 @@ export default function App() {
     return () => clearTimeout(id)
   }, [booted, mode, houseRoom, houseRooms])
 
-  // once inside, fetch the keepsake box (it carries the physics engine) while nothing else is happening
+  // once inside, fetch the keepsake box (it carries the physics engine) while nothing else is happening;
+  // phones and data savers wait until a box is opened, since it's most of a megabyte
   useEffect(() => {
     if (mode !== 'house') return
+    const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+    if (save || useQuality.getState().low) return
     const id = setTimeout(() => void import('./ui/memory/BoxRummage'), 2500)
     return () => clearTimeout(id)
   }, [mode])
@@ -181,6 +184,7 @@ export default function App() {
       >
         {/* step down for good if the frame rate keeps sagging */}
         <PerformanceMonitor flipflops={2} onDecline={dropQuality} />
+        <RestBehindMemory />
         <Experience live={inHouse} />
       </Canvas>
 
@@ -257,4 +261,22 @@ export default function App() {
       <div id="roomTitle">{roomName}</div>
     </>
   )
+}
+
+/**
+ * While a memory is open its own view covers the room, so the room stops drawing once the camera has
+ * leaned in, and the open memory gets the whole of the phone's graphics chip. It wakes as it closes.
+ */
+function RestBehindMemory() {
+  const open = useStore((s) => s.inspecting)
+  const setFrameloop = useThree((s) => s.setFrameloop)
+  useEffect(() => {
+    if (!open) return void setFrameloop('always')
+    const id = setTimeout(() => setFrameloop('demand'), 1400)
+    return () => {
+      clearTimeout(id)
+      setFrameloop('always')
+    }
+  }, [open, setFrameloop])
+  return null
 }

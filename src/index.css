@@ -320,7 +320,9 @@ button.ghost.icon { position: relative; display: inline-grid; place-items: cente
 .modal {
   width: min(580px, 100%);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--paper);
   border: 2px solid var(--ink);
   border-radius: 22px;
@@ -333,7 +335,21 @@ button.ghost.icon { position: relative; display: inline-grid; place-items: cente
 .modal.small { width: min(420px, 100%); }
 .modal.small h2 { font-size: var(--t-h3); margin-bottom: 8px; }
 .modal-backdrop.confirm { z-index: 120; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+/* the buttons stay in reach however long the dialog is: they ride the bottom edge while its body scrolls */
+.modal { padding-bottom: 0; }
+.modal::after { content: ''; display: block; height: 24px; }
+.modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 22px -26px -24px;
+  padding: 14px 26px 18px;
+  background: var(--paper);
+  border-top: 2px dashed var(--line);
+}
 
 .kinds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .kind-card, .template-card {
@@ -729,6 +745,7 @@ textarea.caption { min-height: 3.2em; }
 @keyframes slide-in { from { transform: translateX(110%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pop-in { from { transform: scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade-in { from { opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes breathe { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
 
 @media (max-width: 760px) {
@@ -745,6 +762,22 @@ textarea.caption { min-height: 3.2em; }
   .hud-actions button { padding: 0.5em 0.8em; }
 }
 @media (max-width: 600px) {
+  /* dialogs become sheets from the bottom edge, buttons under the thumb */
+  .modal-backdrop { place-items: end center; padding: 0; }
+  .modal, .modal.small {
+    width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+    padding: 20px 18px 0;
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -3px 0 var(--ink);
+    animation: sheet-up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .modal::after { height: 0; }
+  .modal-actions { margin: 18px -18px 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); }
+  .modal-actions > button { flex: 1 1 auto; justify-content: center; }
+  .modal-actions > .ghost { flex: 0 1 auto; }
   .hud-top { padding: 12px; gap: 8px; }
   .room-chip { font-size: 1rem; padding: 0.25em 0.7em; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .room-chip small { display: none; }
