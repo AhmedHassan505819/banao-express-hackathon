@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, DoubleSide, Euler, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Plane, PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, Vector2, Vector3, type Camera, type Group } from 'three'
 import type { Memory, Pose, Thing } from '../../../memories'
 import { useStore } from '../../../store'
+import { sfx } from '../../../sound/sfx'
 import { Item, type ItemHandle, type Spawn } from './items'
 import { cardTexture, darken, liningTexture, mix, tableTextures } from './textures'
 
@@ -634,6 +635,7 @@ function Rummage({ m, openedAt, shake, portrait, reduced, onOpen }: SceneProps &
   // ---------------------------------------------------------------- shake
   useEffect(() => {
     if (!shake) return
+    sfx.shake()
     jiggle.current = 1
     const g = gesture.current
     for (const h of items.current.values()) {

@@ -1,4 +1,5 @@
 import { ArrowLeft, Camera, Images, Mic, PenLine, RotateCcw, Square, Sticker, X } from 'lucide-react'
+import { sfx } from '../../../sound/sfx'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { KEEPSAKES, keepsakeUrl, type KeepsakeId, type Thing } from '../../../memories'
 import { dominantColor, saveMedia, useRecorder, videoPoster } from '../../../media'
@@ -268,6 +269,7 @@ function CameraShot({ onShot, onFallback }: { onShot: (b: Blob) => void; onFallb
   const shoot = () => {
     const v = video.current
     if (!v || !v.videoWidth) return
+    sfx.shutter()
     const side = Math.min(v.videoWidth, v.videoHeight)
     const c = document.createElement('canvas')
     c.width = c.height = Math.min(1200, side)

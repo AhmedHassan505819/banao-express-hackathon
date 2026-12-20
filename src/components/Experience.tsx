@@ -15,6 +15,7 @@ import { Model } from './Model'
 import { RoomShell, SUN_LOCAL } from './RoomShell'
 import { Slot } from './Slot'
 import { AmbientDriver } from './WindowLife'
+import { Soundscape } from '../sound/Soundscape'
 
 const UP = new Vector3(0, 1, 0)
 
@@ -81,6 +82,7 @@ export function Experience({ live = true }: { live?: boolean }) {
       <ambientLight intensity={0.2} />
       <hemisphereLight args={['#fff8f0', def.floor, 0.5]} />
       <AmbientDriver />
+      <Soundscape live={live} />
       <directionalLight
         ref={sunLight}
         position={sunPos}

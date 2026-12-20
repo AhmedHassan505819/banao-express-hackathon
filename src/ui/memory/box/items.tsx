@@ -1,4 +1,5 @@
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier'
+import { sfx } from '../../../sound/sfx'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { BackSide, BoxGeometry, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Texture } from 'three'
@@ -90,6 +91,7 @@ export function Item(props: ItemProps) {
 
 function ItemBody({ t, spawn, register, onGrab, onHover, look }: ItemProps & { look: Look }) {
   const body = useRef<RapierRigidBody>(null)
+  const lastKnock = useRef(0)
   const [w, h, d] = look.size
   // rapier re-applies body options whenever these values change, so they are fixed at birth
   const [init] = useState(() => ({
@@ -136,6 +138,17 @@ function ItemBody({ t, spawn, register, onGrab, onHover, look }: ItemProps & { l
       gravityScale={init.grav}
       angularVelocity={init.spin}
       userData={{ thing: t.id }}
+      onCollisionEnter={() => {
+        // a knock as it lands or hits something, as loud as it was moving
+        const b = body.current
+        if (!b) return
+        const v = b.linvel()
+        const speed = Math.hypot(v.x, v.y, v.z)
+        const now = performance.now()
+        if (speed < 0.12 || now - lastKnock.current < 70) return
+        lastKnock.current = now
+        sfx.knock(speed / 1.4)
+      }}
     >
       <CuboidCollider args={[w / 2, Math.max(h, 0.005) / 2, d / 2]} friction={0.8} restitution={0.1} density={look.density} />
       {look.cutout ? (

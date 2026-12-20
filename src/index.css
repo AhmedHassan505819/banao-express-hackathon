@@ -174,6 +174,18 @@ button.link:hover { transform: none; }
 .hud-top { top: 0; }
 .hud-top > * { pointer-events: auto; }
 .hud-actions { display: flex; gap: 8px; }
+.sound-toggle { display: flex; gap: 4px; }
+button.ghost.icon.off { color: rgba(58, 42, 74, 0.45); }
+button.ghost.icon.off::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+  transform: rotate(-45deg);
+}
+button.ghost.icon { position: relative; display: inline-grid; place-items: center; padding: 0.5em 0.62em; line-height: 0; }
 .hud-bottom { bottom: 0; justify-content: center; }
 .hud-bottom span {
   background: rgba(255, 250, 245, 0.9);
