@@ -13,7 +13,7 @@ const KEY = 'memory-house-coach'
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
 const TIPS: { pose: MochiPose; line: string }[] = [
-  { pose: 'mochi-wave', line: 'Drag anywhere to look around. You never walk here, you just turn.' },
+  { pose: 'mochi-wave', line: TOUCH ? 'Drag anywhere to look around. You never walk here, you just turn.' : 'Drag, or swipe with two fingers on your trackpad, to look around. You never walk here, you just turn.' },
   { pose: 'mochi-peek', line: `I left you a welcome box. ${TOUCH ? 'Tap' : 'Click'} it to open it, then drop in a photo.` },
   { pose: 'mochi-cheer', line: TOUCH ? 'Tap the map up top to open the House plan and build more rooms.' : 'Press M, or open the House plan, to build more rooms.' },
   { pose: 'mochi-heart', line: `And ${TOUCH ? 'tap' : 'click'} me any time. I know a few tricks.` },

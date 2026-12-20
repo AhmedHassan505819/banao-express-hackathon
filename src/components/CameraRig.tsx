@@ -10,7 +10,7 @@ import { ItemModel } from './ItemModel'
 const PITCH_MIN = -0.6
 const PITCH_MAX = 0.55
 
-/** Fixed-position camera: drag (mouse or touch) or arrow keys to look around. Also carries the held item. */
+/** Fixed-position camera: drag (mouse or touch), two-finger swipe on a trackpad, a mouse wheel or arrow keys to look around. Also carries the held item. */
 export function CameraRig() {
   const { camera, gl } = useThree()
   const heldRef = useRef<Group>(null)
@@ -36,6 +36,23 @@ export function CameraRig() {
       ly = e.clientY
     }
     const up = () => (dragging = false)
+    // A two-finger swipe on a trackpad turns the room the way a drag would: the view follows the
+    // fingers. A plain mouse wheel (big whole steps, no sideways part) turns left and right instead.
+    // Pinch (ctrlKey) is swallowed so it doesn't zoom the whole page.
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      if (e.ctrlKey || useStore.getState().phase !== 'idle') return
+      const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
+      const dx = e.deltaX * px
+      const dy = e.deltaY * px
+      const mouseWheel = e.deltaMode !== 0 || (dx === 0 && Math.abs(dy) >= 50 && Number.isInteger(dy))
+      if (mouseWheel) {
+        cam.targetYaw += Math.sign(dy) * 0.18
+        return
+      }
+      cam.targetYaw -= dx * 0.0042
+      cam.targetPitch = MathUtils.clamp(cam.targetPitch - dy * 0.003, PITCH_MIN, PITCH_MAX)
+    }
     const key = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
       if (target.closest?.('input, textarea, select, [contenteditable]')) return
@@ -47,11 +64,13 @@ export function CameraRig() {
       if (e.key === 'ArrowDown') cam.targetPitch = Math.max(PITCH_MIN, cam.targetPitch - 0.15)
     }
     el.addEventListener('pointerdown', down)
+    el.addEventListener('wheel', wheel, { passive: false })
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('keydown', key)
     return () => {
       el.removeEventListener('pointerdown', down)
+      el.removeEventListener('wheel', wheel)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('keydown', key)

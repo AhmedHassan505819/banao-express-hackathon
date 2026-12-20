@@ -230,7 +230,7 @@ export default function App() {
               ) : (
                 <span>
                   {VISIT && <b>Visiting {houseName} · </b>}
-                  {TOUCH ? 'Drag to look around · Tap memories, drawers, lamps and the bed' : 'Drag to look around · Click memories, drawers, lamps, curtains and the bed'}
+                  {TOUCH ? 'Drag to look around · Tap memories, drawers, lamps and the bed' : 'Drag or two-finger swipe to look around · Click memories, drawers, lamps, curtains and the bed'}
                 </span>
               )}
             </footer>
