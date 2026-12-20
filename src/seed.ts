@@ -1,3 +1,4 @@
+import { petName } from './pet'
 import { PALETTES, TEMPLATE_IDS, TEMPLATES, WALLPAPERS, type Cell, type PaletteId, type Room, type Wallpaper } from './house'
 import { BOX_STYLES, KEEPSAKES, KIND_INFO, uid, type BoxStyle, type KeepsakeId, type Memory, type MemoryKind } from './memories'
 import type { RoomId } from './rooms'
@@ -68,7 +69,7 @@ export function scatter(room: Room, taken: Set<number>, count: number, kinds: Me
   })
 }
 
-/** A new house: Mochi's welcome box, then a handful of empty containers. */
+/** A new house: the pet's welcome box, then a handful of empty containers. */
 export function starterMemories(room: Room, name: string): Record<string, Memory> {
   const taken = new Set<number>()
   const now = Date.now()
@@ -88,7 +89,7 @@ export function starterMemories(room: Room, name: string): Record<string, Memory
       {
         id: uid(),
         at: now,
-        text: `Welcome home${name ? `, ${name}` : ''}! This box is yours. Drop in photos, voice notes and little things you want to keep. Love, Mochi`,
+        text: `Welcome home${name ? `, ${name}` : ''}! This box is yours. Drop in photos, voice notes and little things you want to keep. Love, ${petName()}`,
       },
       { id: uid(), at: now, text: `A ${KEEPSAKES[sticker].toLowerCase()}, to get you started.`, sticker },
     ],

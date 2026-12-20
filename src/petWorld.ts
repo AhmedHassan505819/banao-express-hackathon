@@ -117,7 +117,7 @@ export function steer(pos: Vector3, to: Vector3, self: PetKind, out: Vector3) {
 }
 
 /** Where each pet stands right now. */
-export const petAt: Record<PetKind, Vector3> = { mochi: new Vector3(99, 0, 99), dango: new Vector3(99, 0, 99) }
+export const petAt: Record<PetKind, Vector3> = { dango: new Vector3(99, 0, 99), miso: new Vector3(99, 0, 99) }
 
 // ------------------------------------------------------------------ you
 

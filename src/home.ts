@@ -56,8 +56,7 @@ export async function goToSleep(lampKeys: string[]) {
   const room = useStore.getState().room
   useHome.setState({ sleeping: 'falling' })
   sfx.yawn()
-  usePet.getState().act('nap', 'mochi')
-  setTimeout(() => usePet.getState().act('nap', 'dango'), 300)
+  usePet.getState().act('nap')
   if (!home.curtains[room]) home.toggleCurtains(room)
   for (const k of lampKeys) {
     if (useHome.getState().lights[k] === false) continue

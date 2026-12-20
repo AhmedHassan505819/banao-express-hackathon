@@ -508,7 +508,7 @@ function ThingFace({ t }: { t: Thing }) {
 
 // ------------------------------------------------------------------ locked: countdown, shake, no peeking
 
-const QUIPS = ['Something rattles in there.', 'No peeking. Mochi is on guard.', 'Sounds like a letter, maybe two.', 'Patience. It keeps its promise.', 'Shhh. Mochi is sleeping.']
+const QUIPS = ['Something rattles in there.', 'No peeking. Someone furry is on guard.', 'Sounds like a letter, maybe two.', 'Patience. It keeps its promise.', 'Shhh. Someone is napping on it.']
 
 function Locked({ m, now }: { m: Memory; now: number }) {
   const reduced = useReducedMotion()

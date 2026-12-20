@@ -6,7 +6,7 @@ import { useStore } from '../store'
 import { mascot, type MochiPose } from './icons'
 
 /**
- * First visit tips, said by Mochi one at a time. Each moves on by itself once you've done the thing
+ * First visit tips, said by your pet one at a time. Each moves on by itself once you've done the thing
  * (or with "Got it"), and they never come back once finished.
  */
 const KEY = 'memory-house-coach'

@@ -2,14 +2,15 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PALETTES, TEMPLATE_IDS, TEMPLATES, WALLPAPERS, type PaletteId, type TemplateId, type Wallpaper } from '../house'
 import { useStore, type FirstRoom } from '../store'
-import { mascot, TEMPLATE_ICON, type MochiPose } from './icons'
+import { petImage, PETS, usePet, type PetKind } from '../pet'
+import { TEMPLATE_ICON } from './icons'
 import { useDrift } from './Landing'
 
-type Step = 'name' | 'house' | 'room'
-const STEPS: Step[] = ['name', 'house', 'room']
+type Step = 'name' | 'house' | 'pet' | 'room'
+const STEPS: Step[] = ['name', 'house', 'pet', 'room']
 
 /**
- * Moving in: Mochi asks your name, what the house is called, and which room comes first.
+ * Moving in: your name, what the house is called, who moves in with you, and which room comes first.
  * The room behind changes as you choose, so you see it before you move in.
  */
 export function Onboarding({ loading, progress, initialName = '', onBack, onDone }: { loading: boolean; progress: number; initialName?: string; onBack: () => void; onDone: () => void }) {
@@ -19,6 +20,7 @@ export function Onboarding({ loading, progress, initialName = '', onBack, onDone
   const [houseName, setHouseName] = useState(initialName.trim() ? `${initialName.trim()}'s house` : '')
   const [first, setFirst] = useState<FirstRoom>({ template: 'bedroom', palette: TEMPLATES.bedroom.palette, wallpaper: TEMPLATES.bedroom.wallpaper })
   const input = useRef<HTMLInputElement>(null)
+  const pet = usePet((s) => s.chosen)
   useDrift(true)
 
   useEffect(() => input.current?.focus(), [step])
@@ -34,7 +36,8 @@ export function Onboarding({ loading, progress, initialName = '', onBack, onDone
     if (step === 'name') {
       if (!houseName) setHouseName(defaultHouse)
       setStep('house')
-    } else if (step === 'house') setStep('room')
+    } else if (step === 'house') setStep('pet')
+    else if (step === 'pet') setStep('room')
     else {
       useStore.getState().moveIn({ name: trimmed, houseName: houseName.trim() || defaultHouse }, first)
       onDone()
@@ -44,10 +47,11 @@ export function Onboarding({ loading, progress, initialName = '', onBack, onDone
 
   const pickTemplate = (t: TemplateId) => setFirst({ template: t, palette: TEMPLATES[t].palette, wallpaper: TEMPLATES[t].wallpaper })
 
-  const say: Record<Step, { pose: MochiPose; line: string }> = {
-    name: { pose: 'mochi-wave', line: "Hi! I'm Mochi. I look after this house. What should I call you?" },
-    house: { pose: 'mochi-peek', line: `Nice to meet you${trimmed ? `, ${trimmed}` : ''}. Every house needs a name.` },
-    room: { pose: 'mochi-cheer', line: "Pick the room you'll walk into first. I'll find two more for you, and you can add others later." },
+  const say: Record<Step, string> = {
+    name: 'Welcome home! What should we call you?',
+    house: `Nice to meet you${trimmed ? `, ${trimmed}` : ''}. Every house needs a name.`,
+    pet: `Who's moving in with you? ${PETS[pet].name} can't wait. You can swap later from their menu.`,
+    room: `Pick the room you'll walk into first. ${PETS[pet].name} will find two more, and you can add others later.`,
   }
 
   return (
@@ -59,15 +63,15 @@ export function Onboarding({ loading, progress, initialName = '', onBack, onDone
           if (step !== 'room' || !loading) next()
         }}
       >
-        <div className="ob-progress" aria-label={`Step ${i + 1} of 3`}>
+        <div className="ob-progress" aria-label={`Step ${i + 1} of ${STEPS.length}`}>
           {STEPS.map((s, k) => (
             <span key={s} className={k <= i ? 'on' : ''} />
           ))}
         </div>
 
         <div className="ob-say">
-          <img src={mascot(say[step].pose)} alt="" key={step} />
-          <p className="ob-bubble">{say[step].line}</p>
+          <img src={petImage(pet)} alt="" key={pet} />
+          <p className="ob-bubble">{say[step]}</p>
         </div>
 
         {step === 'name' && (
@@ -82,6 +86,18 @@ export function Onboarding({ loading, progress, initialName = '', onBack, onDone
             <span>House name</span>
             <input ref={input} value={houseName} maxLength={40} placeholder={defaultHouse} onChange={(e) => setHouseName(e.target.value)} />
           </label>
+        )}
+
+        {step === 'pet' && (
+          <div className="ob-pets" role="radiogroup" aria-label="Your pet">
+            {(Object.keys(PETS) as PetKind[]).map((k) => (
+              <button type="button" key={k} role="radio" aria-checked={pet === k} className={`ob-pet${pet === k ? ' on' : ''}`} onClick={() => usePet.getState().choose(k)}>
+                <img src={petImage(k)} alt="" />
+                <b>{PETS[k].name}</b>
+                <small>{k === 'dango' ? 'A puppy who lives for fetch' : 'A kitten who owns the sunbeam'}</small>
+              </button>
+            ))}
+          </div>
         )}
 
         {step === 'room' && (

@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { cam } from '../cam'
 import { cloudEnabled, useAccount } from '../cloud'
 import { keepsakeUrl, type MemoryKind } from '../memories'
-import { usePet } from '../pet'
+import { PETS, usePet } from '../pet'
 import { useStore } from '../store'
-import { endTour, faceWindow, followMochi, showKind } from '../tour'
+import { endTour, faceWindow, followPet, showKind } from '../tour'
 import './landing.css'
 
 /** While nothing in particular is being shown, the room behind turns slowly, like someone looking around. */
@@ -26,7 +26,7 @@ export function useDrift(on: boolean) {
   }, [on])
 }
 
-type Stop = { id: string; kind: MemoryKind | 'mochi'; title: string; body: string; side: 1 | -1 }
+type Stop = { id: string; kind: MemoryKind | 'pet'; title: string; body: string; side: 1 | -1 }
 
 /** The tour: each stop turns the camera to the real thing in the room behind the page. */
 const STOPS: Stop[] = [
@@ -52,10 +52,10 @@ const STOPS: Stop[] = [
     side: -1,
   },
   {
-    id: 'mochi',
-    kind: 'mochi',
-    title: 'And Mochi, who lives here',
-    body: "A little house spirit. It naps in the sunbeam, plays fetch, and when you ask, it sniffs out a memory you'd forgotten. The closer you get, the more tricks it learns.",
+    id: 'pet',
+    kind: 'pet',
+    title: 'And a pet who lives here',
+    body: "Dango the puppy or Miso the kitten, you choose. They nap in the sunbeam, race after the ball you throw, eat treats crumb by crumb, and sniff out a memory you'd forgotten. The closer you get, the more tricks they learn.",
     side: 1,
   },
 ]
@@ -72,7 +72,7 @@ function NameForm({ onBuild, cta = 'Start my house' }: { onBuild: (name: string)
     >
       <label className="lp-field">
         <span>Your name</span>
-        <input value={name} maxLength={30} autoComplete="given-name" placeholder="What should Mochi call you?" onChange={(e) => setName(e.target.value)} />
+        <input value={name} maxLength={30} autoComplete="given-name" placeholder="What should we call you?" onChange={(e) => setName(e.target.value)} />
       </label>
       <button className="lp-cta" type="submit">
         {cta} <ArrowRight size={18} strokeWidth={2.5} aria-hidden />
@@ -90,6 +90,7 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
   onSignIn: () => void
 }) {
   const profile = useStore((s) => s.profile)
+  const chosen = usePet((s) => s.chosen)
   const user = useAccount((s) => s.user)
   const scroller = useRef<HTMLDivElement>(null)
   const [stop, setStop] = useState<string | null>(null)
@@ -120,9 +121,9 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
     if (loading) return
     const s = STOPS.find((x) => x.id === stop)
     if (!s) return endTour()
-    if (s.kind === 'mochi') {
+    if (s.kind === 'pet') {
       usePet.getState().act('come')
-      return followMochi(s.side)
+      return followPet(s.side)
     }
     const found = showKind(s.kind, s.side)
     setShown((m) => ({ ...m, [s.id]: found }))
@@ -156,7 +157,7 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
                 Welcome back, <em>{profile.name || 'friend'}</em>.
               </h1>
               <p className="lp-lede">
-                {profile.houseName} is just as you left it. Mochi has probably been napping in the sunbeam.
+                {profile.houseName} is just as you left it. {PETS[chosen].name} has probably been napping in the sunbeam.
               </p>
               <div className="lp-actions">
                 <button className="lp-cta" onClick={onEnter} disabled={loading}>
@@ -220,7 +221,7 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
             <div className="lp-caption">
               <h2>{s.title}</h2>
               <p>{s.body}</p>
-              {s.kind !== 'mochi' && shown[s.id] === false && <p className="lp-aside">There isn't one in this room yet; you'll make your own.</p>}
+              {s.kind !== 'pet' && shown[s.id] === false && <p className="lp-aside">There isn't one in this room yet; you'll make your own.</p>}
             </div>
           </section>
         ))}

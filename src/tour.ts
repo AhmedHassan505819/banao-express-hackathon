@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { MathUtils, Vector3 } from 'three'
 import { cam, EYE, shortest } from './cam'
 import { petAt } from './petWorld'
+import { usePet } from './pet'
 import { heightOf, type MemoryKind } from './memories'
 import { onWall } from './rooms'
 import { getLayout, useStore } from './store'
@@ -58,15 +59,15 @@ export function showKind(kind: MemoryKind, side: 1 | -1): boolean {
   return true
 }
 
-/** Keep Mochi in view while it comes running. Returns a function that stops following. */
-export function followMochi(side: 1 | -1): () => void {
+/** Keep the pet in view while it comes running. Returns a function that stops following. */
+export function followPet(side: 1 | -1): () => void {
   useStore.getState().setShowcase(null)
   gsap.killTweensOf(cam.pos)
   gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: 1.4, ease: 'power3.inOut' })
   const lean = innerWidth > 900 ? -side * 0.32 : 0
   let raf = 0
   const tick = () => {
-    const d = petAt.mochi.clone().setY(0.3).sub(cam.pos)
+    const d = petAt[usePet.getState().chosen].clone().setY(0.3).sub(cam.pos)
     if (d.lengthSq() > 0.04) {
       cam.targetYaw = shortest(cam.yaw, Math.atan2(-d.x, -d.z) + lean)
       cam.targetPitch = Math.max(-0.75, Math.atan2(d.y, Math.hypot(d.x, d.z)))

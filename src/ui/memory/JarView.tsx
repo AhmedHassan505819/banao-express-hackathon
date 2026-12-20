@@ -455,7 +455,7 @@ export default function JarView({ m }: { m: Memory }) {
               <div className="jar-denied" role="status">
                 <Mochi pose="mochi-peek" className="jar-denied-mochi" />
                 <p>
-                  <b>{voice.state === 'nomic' ? 'No microphone found.' : voice.state === 'unsupported' ? "This browser can't record here." : "Mochi can't hear you yet."}</b>{' '}
+                  <b>{voice.state === 'nomic' ? 'No microphone found.' : voice.state === 'unsupported' ? "This browser can't record here." : "I can't hear you yet."}</b>{' '}
                   {voice.state === 'denied' ? 'Allow the microphone for this site in your browser, then try again. ' : ''}You can upload a voice note instead.
                 </p>
                 <div className="jar-denied-actions">

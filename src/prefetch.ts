@@ -1,5 +1,6 @@
 import { MODELS, preloadModel, type ModelName } from './components/Model'
 import { modelOf } from './memories'
+import { usePet } from './pet'
 import { getLayout, useStore } from './store'
 
 /**
@@ -9,13 +10,13 @@ import { getLayout, useStore } from './store'
  */
 
 /** Always somewhere on screen: the pets, the robin and the side tables memories stand on. */
-const ALWAYS: ModelName[] = ['mochi', 'dango', 'songbird', 'side_table']
+const ALWAYS = (): ModelName[] => [usePet.getState().chosen, 'songbird', 'side_table']
 
 /** Everything room `id` shows: its furniture and the memories kept in it. */
 export function modelsFor(id: string): ModelName[] {
   const layout = getLayout(id)
   if (!layout) return []
-  const out = new Set<ModelName>(ALWAYS)
+  const out = new Set<ModelName>(ALWAYS())
   for (const d of layout.decor) out.add(d.model)
   for (const m of Object.values(useStore.getState().memories)) if (m.room === id) out.add(modelOf(m))
   return [...out]

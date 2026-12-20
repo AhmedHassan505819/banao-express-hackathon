@@ -1,9 +1,8 @@
 import { Heart, Lock, X } from 'lucide-react'
 import { useEffect } from 'react'
-import { fullness, heartsOf, PETS, TRICKS, usePet } from '../pet'
+import { fullness, heartsOf, petImage, PETS, TRICKS, usePet, type PetKind } from '../pet'
 import { useStore } from '../store'
 import { useNow } from '../useNow'
-import { mascot } from './icons'
 
 /** What you can do with a pet. Opens when one is clicked; tricks unlock as you grow closer. */
 export function PetMenu() {
@@ -32,7 +31,7 @@ export function PetMenu() {
   return (
     <aside className="pet-menu" aria-label={PETS[open].name}>
       <header>
-        <img src={open === 'dango' ? `${import.meta.env.BASE_URL}mascot/dango.webp` : mascot(tummy < 0.25 ? 'mochi-peek' : 'mochi-heart')} alt="" />
+        <img src={petImage(open)} alt="" />
         <div>
           <h2>{PETS[open].name}</h2>
           <p>
@@ -67,6 +66,14 @@ export function PetMenu() {
             </button>
           )
         })}
+      </div>
+      <div className="pet-swap" role="radiogroup" aria-label="Your pet">
+        {(Object.keys(PETS) as PetKind[]).map((k) => (
+          <button key={k} role="radio" aria-checked={open === k} className={open === k ? 'on' : ''} onClick={() => k !== open && usePet.getState().choose(k)}>
+            <img src={petImage(k)} alt="" />
+            {PETS[k].name}
+          </button>
+        ))}
       </div>
     </aside>
   )

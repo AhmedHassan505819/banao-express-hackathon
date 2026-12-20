@@ -1861,6 +1861,116 @@ def dango():
     return 0.007
 
 
+def miso():
+    """Miso, a round little cat, ~0.5 m long with the tail, standing on the origin and facing +z.
+
+    Same rig as dango(): body_pivot, head_pivot, ear_l/ear_r_pivot (twitch), eye pivots, tail_pivot (sway),
+    leg_fl/leg_fr/leg_bl/leg_br_pivot at the hips (not on body_pivot, so paws stay planted).
+    """
+    coat, white = mat("CatCoat", "#a9a2bd"), mat("CatWhite", "#fff6ee")
+    dark, pink = mat("CatStripe", "#857c9c"), mat("CatPink", "#ffa9bb")
+    eye_m, hi_m = mat("Eye", "#2a1f33"), mat("GlowEye", "#ffffff")
+    blush_m, mouth_m = mat("Blush", "#ffb3c1"), mat("Mouth", "#3a2a4a")
+    collar_m, bell_m = mat("CatCollar", "#5aa9e6"), mat("Bell", "#f3c04f")
+
+    HC, HX, HY, HZ = (0, 0.375, 0.13), 0.122, 0.104, 0.1
+
+    def head_z(x, y, out=0.0):
+        k = 1 - (x / HX) ** 2 - ((y - HC[1]) / HY) ** 2
+        return HC[2] + HZ * math.sqrt(max(k, 0)) + out
+
+    legs = []
+    for name, x, z in (("fl", -0.056, 0.085), ("fr", 0.056, 0.085), ("bl", -0.06, -0.11), ("br", 0.06, -0.11)):
+        lp = pivot(f"leg_{name}_pivot", (x, 0.16, z))
+        leg = _ball(f"leg_{name}", 1, (x, 0.088, z), coat, scale=(0.03, 0.034, 0.078), segs=24)
+        paw = _ball(f"paw_{name}", 1, (x, 0.022, z + 0.008), white, scale=(0.034, 0.042, 0.022), segs=20)
+        attach(lp, leg, paw)
+        legs.append(lp)
+
+    body = _ball("body", 1, (0, 0.215, -0.01), coat, scale=(0.098, 0.17, 0.098), segs=36)
+    chest = _ball("chest", 1, (0, 0.205, 0.118), white, scale=(0.074, 0.06, 0.082), segs=28)
+    collar = torus("collar", 0.07, 0.01, (0, 0.295, 0.1), collar_m, rot=(radians(22), 0, 0), ink=0.004)
+    bell = _ball("bell", 0.016, (0, 0.262, 0.17), bell_m, ink=0.003, segs=16)
+
+    head = _ball("head", 1, HC, coat, scale=(HX, HZ, HY), segs=40)
+    forehead = [_ball(f"forehead_{i}", 1, (x, 0.452, 0.17), dark, scale=(0.008, 0.012, 0.022), rot=(radians(-30), 0, 0),
+                      ink=0, segs=12) for i, x in enumerate((-0.022, 0, 0.022))]
+    pads = [_ball(f"pad_{s}", 1, (s * 0.021, 0.338, 0.214), white, scale=(0.028, 0.022, 0.022), segs=20)
+            for s in (-1, 1)]
+    chin = _ball("chin", 1, (0, 0.318, 0.205), white, scale=(0.022, 0.018, 0.015), segs=16)
+    nose = _ball("nose", 1, (0, 0.356, 0.232), pink, scale=(0.012, 0.008, 0.008), ink=0.002, segs=16)
+    mouth_pts = []
+    for i in range(13):
+        t = -1 + i / 6
+        x, y = 0.02 * t, 0.336 - 0.006 * abs(math.sin(math.pi * t))
+        mouth_pts.append((x, y, 0.214 + 0.022 * math.sqrt(max(0, 1 - ((abs(x) - 0.021) / 0.028) ** 2)) + 0.0012))
+    mouth = tube("mouth", mouth_pts, 0.0022, mouth_m, ink=0)
+    whiskers = []
+    for s in (-1, 1):
+        for j, dy in enumerate((0.008, -0.004)):
+            x0, y0 = s * 0.04, 0.34 + dy
+            whiskers.append(tube(f"whisker_{s}_{j}", [(x0, y0, 0.21), (s * 0.085, y0 + dy * 1.6 + 0.004, 0.2),
+                                                       (s * 0.12, y0 + dy * 3, 0.185)], 0.0016, mouth_m, ink=0))
+
+    EX, EYE_Y = 0.05, 0.39
+    eye_pivots = []
+    for side, s in (("l", -1), ("r", 1)):
+        x = s * EX
+        z = head_z(x, EYE_Y, -0.004)
+        yaw = math.atan2(x, z - HC[2])
+        ep = pivot(f"eye_{side}_pivot", (x, EYE_Y, z))
+        eye = _ball(f"eye_{side}", 1, (x, EYE_Y, z), eye_m, scale=(0.023, 0.012, 0.031), rot=(0, 0, yaw), ink=0,
+                    segs=28)
+
+        def on_eye(dx, depth):
+            return x + depth * math.sin(yaw) + dx * math.cos(yaw), z + depth * math.cos(yaw) - dx * math.sin(yaw)
+        hx, hz = on_eye(-0.008, 0.008)
+        hi = _ball(f"eye_shine_{side}", 0.0078, (hx, EYE_Y + 0.011, hz), hi_m, ink=0, segs=16)
+        hx, hz = on_eye(0.008, 0.008)
+        hi2 = _ball(f"eye_shine2_{side}", 0.0035, (hx, EYE_Y - 0.013, hz), hi_m, ink=0, segs=12)
+        attach(ep, eye, hi, hi2)
+        eye_pivots.append(ep)
+
+    blushes = []
+    for s in (-1, 1):
+        x, y = s * 0.084, 0.352
+        z = head_z(x, y, -0.003)
+        blushes.append(_ball(f"blush_{s}", 1, (x, y, z), blush_m, scale=(0.02, 0.007, 0.011),
+                             rot=(0, 0, math.atan2(x, z - HC[2])), ink=0, segs=20))
+
+    # pointy ears, hinged where they meet the head
+    ear_pivots = []
+    for side, s in (("l", -1), ("r", 1)):
+        a = radians(20)
+        hx, hy, hz = s * 0.066, 0.45, 0.12
+        ep = pivot(f"ear_{side}_pivot", (hx, hy, hz))
+        cx, cy = hx + s * math.sin(a) * 0.035, hy + math.cos(a) * 0.035
+        ear = cyl(f"ear_{side}", 0.042, 0.078, (cx, cy, hz), coat, r2=0.004, verts=24, bevel=0.006,
+                  rot=(0, s * a, 0), scale=(1, 0.55, 1))
+        inner = cyl(f"ear_in_{side}", 0.026, 0.05, (cx + s * 0.002, cy - 0.006, hz + 0.014), pink, r2=0.003, verts=20,
+                    bevel=0.004, rot=(0, s * a, 0), scale=(1, 0.3, 1), ink=0)
+        attach(ep, ear, inner)
+        ear_pivots.append(ep)
+
+    hp = pivot("head_pivot", (0, 0.3, 0.1))
+    attach(hp, head, *forehead, *pads, chin, nose, mouth, *whiskers, *eye_pivots, *blushes, *ear_pivots)
+
+    # a long tail that rises and curls at the tip
+    tl = pivot("tail_pivot", (0, 0.25, -0.16))
+    pts = []
+    for i in range(16):
+        t = i / 15
+        ang = t * radians(115)
+        pts.append((0, 0.245 + 0.17 * math.sin(ang) * 1.0 + 0.04 * t, -0.15 - 0.15 * (1 - math.cos(ang)) * 0.9 + 0.06 * t * t))
+    tail = tube("tail", pts, 0.017, coat, ink=0.006)
+    tip = _ball("tail_tip", 0.019, pts[-1], dark, segs=16)
+    attach(tl, tail, tip)
+
+    bp = pivot("body_pivot", (0, 0.13, 0))
+    attach(bp, body, chest, collar, bell, hp, tl)
+    return 0.007
+
+
 # ---------------------------------------------------------------- voice memory jar
 
 def _lathe(name, profile, m, steps=48):
@@ -2071,6 +2181,7 @@ ASSETS = {
     "desk_lamp": desk_lamp,
     "songbird": songbird,
     "dango": dango,
+    "miso": miso,
 }
 
 def build_all(assets):

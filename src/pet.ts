@@ -6,13 +6,14 @@ import { persist } from 'zustand/middleware'
  * hunger creeps back over a few hours, so a visit now and then is noticed. Each pet keeps its own.
  */
 
-export type PetKind = 'mochi' | 'dango'
+export type PetKind = 'dango' | 'miso'
 export type PetAction = 'pet' | 'feed' | 'fetch' | 'dig' | 'dance' | 'nap' | 'gift' | 'come'
 
 export const PETS: Record<PetKind, { name: string; blurb: string }> = {
-  mochi: { name: 'Mochi', blurb: 'House spirit' },
   dango: { name: 'Dango', blurb: 'Puppy' },
+  miso: { name: 'Miso', blurb: 'Kitten' },
 }
+export const petImage = (kind: PetKind) => `${import.meta.env.BASE_URL}mascot/${kind}.webp`
 
 export const TRICKS: { id: PetAction; label: string; hearts: number }[] = [
   { id: 'pet', label: 'Pet', hearts: 0 },
@@ -37,6 +38,8 @@ export interface Bond {
 const fresh = (): Bond => ({ xp: 0, fedAt: Date.now() - 3 * HOUR, giftAt: 0 })
 
 interface Pet {
+  /** The one pet living in the house. */
+  chosen: PetKind
   bond: Record<PetKind, Bond>
   /** Whose action menu is open. */
   menu: PetKind | null
@@ -49,6 +52,7 @@ interface Pet {
   sayPet: PetKind
   sayAt: number
   setMenu: (pet: PetKind | null) => void
+  choose: (pet: PetKind) => void
   act: (a: PetAction | null, pet?: PetKind) => void
   speak: (line: string | null, pet?: PetKind) => void
   gain: (xp: number, pet: PetKind) => void
@@ -59,17 +63,19 @@ interface Pet {
 export const usePet = create<Pet>()(
   persist(
     (set, get) => ({
-      bond: { mochi: fresh(), dango: fresh() },
+      chosen: 'dango',
+      bond: { dango: fresh(), miso: fresh() },
       menu: null,
       action: null,
-      actionPet: 'mochi',
+      actionPet: 'dango',
       actionAt: 0,
       say: null,
-      sayPet: 'mochi',
+      sayPet: 'dango',
       sayAt: 0,
       setMenu: (menu) => set({ menu }),
-      act: (action, pet = 'mochi') => set({ action, actionPet: pet, actionAt: performance.now(), menu: null }),
-      speak: (say, pet = 'mochi') => set({ say, sayPet: pet, sayAt: performance.now() }),
+      choose: (chosen) => set({ chosen, menu: null, say: null, action: null }),
+      act: (action, pet = get().chosen) => set({ action, actionPet: pet, actionAt: performance.now(), menu: null }),
+      speak: (say, pet = get().chosen) => set({ say, sayPet: pet, sayAt: performance.now() }),
       gain: (n, pet) => {
         const b = get().bond[pet]
         const before = heartsOf(b.xp)
@@ -86,17 +92,19 @@ export const usePet = create<Pet>()(
     }),
     {
       name: 'memory-house-mochi',
-      version: 1,
-      partialize: (s) => ({ bond: s.bond }),
-      // before Dango moved in, Mochi's numbers sat at the top level
+      version: 2,
+      partialize: (s) => ({ chosen: s.chosen, bond: s.bond }),
+      // Mochi used to be the house pet: whatever friendship you'd built carries over to Dango
       migrate: (old, version) => {
-        const o = (old ?? {}) as Partial<Bond> & { bond?: Record<PetKind, Bond> }
-        if (version < 1) return { bond: { mochi: { ...fresh(), ...pick(o) }, dango: fresh() } }
-        return { bond: o.bond ?? { mochi: fresh(), dango: fresh() } }
+        const o = (old ?? {}) as Partial<Bond> & { bond?: Record<string, Bond>; chosen?: PetKind }
+        const was = version < 1 ? { ...fresh(), ...pick(o) } : o.bond?.mochi
+        const dango = o.bond?.dango && (!was || o.bond.dango.xp >= was.xp) ? o.bond.dango : { ...fresh(), ...was }
+        return { chosen: o.chosen ?? 'dango', bond: { dango, miso: o.bond?.miso ?? fresh() } }
       },
       merge: (persisted, current) => {
-        const p = persisted as { bond?: Partial<Record<PetKind, Bond>> } | undefined
-        return { ...current, bond: { mochi: p?.bond?.mochi ?? fresh(), dango: p?.bond?.dango ?? fresh() } }
+        const p = persisted as { chosen?: PetKind; bond?: Partial<Record<PetKind, Bond>> } | undefined
+        const chosen = p?.chosen === 'miso' ? 'miso' : 'dango'
+        return { ...current, chosen, bond: { dango: p?.bond?.dango ?? fresh(), miso: p?.bond?.miso ?? fresh() } }
       },
     },
   ),
@@ -109,3 +117,6 @@ function pick(o: Partial<Bond>): Partial<Bond> {
   if (typeof o.giftAt === 'number') out.giftAt = o.giftAt
   return out
 }
+
+/** The pet's name, for lines written into the interface. */
+export const petName = () => PETS[usePet.getState().chosen].name

@@ -255,6 +255,14 @@ export const sfx = {
       }
     }),
 
+  /** Miso's mew: a little rise and fall. */
+  mew: () =>
+    play((g, t) => {
+      const f = rand(780, 900)
+      tone(g, { f0: f * 0.8, f1: f * 1.25, type: 'triangle', at: t, attack: 0.03, decay: 0.16, gain: 0.08, wet: 0.2 })
+      tone(g, { f0: f * 1.2, f1: f * 0.7, type: 'sine', at: t + 0.12, attack: 0.02, decay: 0.2, gain: 0.07, wet: 0.2 })
+    }),
+
   /** A rubber ball hitting the floor. */
   bounce: (hard: number) =>
     play((g, t) => {

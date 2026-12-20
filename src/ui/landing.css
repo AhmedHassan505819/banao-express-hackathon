@@ -354,6 +354,25 @@
 .ob-template small { font-size: var(--t-meta); color: var(--muted); line-height: 1.3; }
 .ob-template.on { border-color: var(--ink); background: #ffeef3; box-shadow: 0 3px 0 var(--ink); }
 .ob-look { display: flex; flex-direction: column; gap: 12px; }
+.ob-pets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ob-pet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 10px 12px;
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  box-shadow: none;
+  font-weight: 400;
+}
+.ob-pet img { width: 96px; height: 96px; object-fit: contain; transition: scale 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.ob-pet b { font-family: var(--font-display); font-weight: 600; font-size: 1.0625rem; }
+.ob-pet small { font-size: var(--t-meta); color: var(--muted); line-height: 1.3; text-align: center; }
+.ob-pet.on { border-color: var(--ink); background: #ffeef3; box-shadow: 0 3px 0 var(--ink); }
+.ob-pet.on img { scale: 1.08; }
 .ob-actions { display: flex; justify-content: space-between; gap: 10px; }
 .ob-actions button { display: inline-flex; align-items: center; gap: 8px; }
 @keyframes ob-pop { from { scale: 0.6; opacity: 0; } }
@@ -444,6 +463,10 @@
 .pet-tricks button { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; white-space: nowrap; font-size: var(--t-small); padding: 0.5em 0.95em; }
 .pet-tricks button.locked { opacity: 0.55; }
 .pet-tricks small { font-weight: 400; color: var(--muted); }
+.pet-swap { display: flex; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 2px dashed var(--line); }
+.pet-swap button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0.35em 0.8em; font-size: var(--t-small); background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: none; }
+.pet-swap button.on { border-color: var(--ink); background: #ffeef3; }
+.pet-swap img { width: 26px; height: 26px; object-fit: contain; }
 
 .mochi-say-wrap { pointer-events: none; }
 .mochi-say {

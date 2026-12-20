@@ -14,6 +14,7 @@ import { Door } from './Door'
 import { Item } from './Item'
 import { Ball } from './Ball'
 import { Pet } from './Pet'
+import { usePet } from '../pet'
 import { isSolid } from '../petWorld'
 import { Decor, LIGHT_ONLY } from './Furniture'
 import { useHome } from '../home'
@@ -82,6 +83,7 @@ function ResponsiveFov() {
 
 export function Experience({ live = true }: { live?: boolean }) {
   const room = useStore((s) => s.room)
+  const pet = usePet((s) => s.chosen)
   const memories = useStore((s) => s.memories)
   const layout = useLayout()
   const sunLight = useRef<DirectionalLight>(null)
@@ -209,8 +211,7 @@ export function Experience({ live = true }: { live?: boolean }) {
           ))}
       </Suspense>
       <Suspense fallback={null}>
-        <Pet kind="mochi" />
-        <Pet kind="dango" />
+        <Pet kind={pet} key={pet} />
         <Ball />
       </Suspense>
 

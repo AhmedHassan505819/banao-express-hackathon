@@ -136,7 +136,7 @@ function RiddleLock({ m }: { m: Memory }) {
         </button>
       </form>
       <p className="locked-hint" aria-live="polite">
-        {wrong ? (wrong > 2 ? 'Still not it. Mochi suggests a nap and a fresh guess.' : 'Not quite. Try again.') : "Capital letters and spaces don't matter."}
+        {wrong ? (wrong > 2 ? 'Still not it. Maybe a nap and a fresh guess?' : 'Not quite. Try again.') : "Capital letters and spaces don't matter."}
       </p>
     </div>
   )

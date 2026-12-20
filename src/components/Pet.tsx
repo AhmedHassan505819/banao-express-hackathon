@@ -24,9 +24,9 @@ import { getLayout, useStore } from '../store'
 import { useModel } from './Model'
 
 /**
- * The pets: Mochi the house spirit and Dango the puppy. Both wander the room you're in, on feet that
- * stay planted while they walk (the stride is worked out from the speed), with a soft contact shadow
- * underneath. They race for the ball when you throw it, eat treats bite by bite, nap in the sun and
+ * The house pet: Dango the puppy or Miso the kitten, one at a time. It wanders the room you're in on
+ * feet that stay planted while it walks (the stride is worked out from the speed), with a soft contact
+ * shadow underneath. It chases the ball when you throw it, eats treats bite by bite, naps in the sun and
  * come when clicked (the menu is ui/PetMenu). Each frame runs a small state machine, then poses the rig.
  */
 
@@ -48,23 +48,11 @@ interface Spec {
 }
 
 const SPEC: Record<PetKind, Spec> = {
-  mochi: { walk: 0.5, run: 1.3, trot: 0.9, turn: 6, mouth: [0, 0.13, 0.235], treat: 0.36, shadow: [0.6, 0.6], top: 0.5 },
   dango: { walk: 0.6, run: 1.75, trot: 1.05, turn: 8, mouth: [0, 0.305, 0.3], treat: 0.46, shadow: [0.52, 0.82], top: 0.58 },
+  miso: { walk: 0.48, run: 1.6, trot: 0.85, turn: 8, mouth: [0, 0.33, 0.275], treat: 0.44, shadow: [0.44, 0.8], top: 0.6 },
 }
 
 const LINES: Record<PetKind, Record<string, string[]>> = {
-  mochi: {
-    hello: ['Hi hi!', 'You called?', "I'm here!", 'Oh! Hello.'],
-    pet: ['Mmm, right there.', 'Purrr... wait, do spirits purr?', 'Again! Again!', 'That tickles.'],
-    full: ['One more? ...okay, just one.', "I'm so full. Worth it.", 'Crumbs everywhere. Sorry.'],
-    hungry: ['I was starving!', 'Cookie! My favourite.', 'Mmm, still warm.'],
-    fetch: ['Got it!', 'Throw it again!', 'Fastest spirit in the house.'],
-    lost: ['Dango is too fast...', 'I let him win. Obviously.'],
-    ball: ['Ooh, throw it!', 'Is that for me?'],
-    nap: ['Just five minutes in the sun...', 'Zzz...'],
-    dance: ['Look at my moves!', 'Wheee!'],
-    wake: ["Mm? Oh, it's you!"],
-  },
   dango: {
     hello: ['Woof! Hi!', 'Arf? You called?', 'Is it walkies? Is it?!', 'Hi hi hi hi!'],
     pet: ['Ooh, behind the ears!', 'Best scratches ever.', 'My leg is kicking by itself!', 'Don\u2019t stop!'],
@@ -76,6 +64,18 @@ const LINES: Record<PetKind, Record<string, string[]>> = {
     nap: ['Curling up right here...', 'Zzz...'],
     dance: ['Watch me chase my tail!', 'Wag wag wag!'],
     wake: ['Huh? Oh! Hi!'],
+  },
+  miso: {
+    hello: ['Mrrp?', 'Oh. It\u2019s you. Hi.', 'Mew! I mean... hello.', 'You may pet me.'],
+    pet: ['Purrrrr...', 'Okay, you may continue.', 'Not the tummy. ...Fine, the tummy.', 'Prrrp!'],
+    full: ['One more? ...okay, just one.', 'So full. Time for a nap.', 'Crumbs everywhere. Not my problem.'],
+    hungry: ['Finally. I was wasting away.', 'Mmm, fishy cookie!', 'Acceptable. More?'],
+    fetch: ['I brought it back. You\u2019re welcome.', 'Cats can fetch too, you know.', 'Again. But only once.'],
+    lost: ['I let him have it.'],
+    ball: ['*wiggles* Throw it...', 'I see the ball. I am the ball.'],
+    nap: ['Sunbeam. Mine.', 'Zzz...'],
+    dance: ['Zoomies!', 'Watch me pounce!'],
+    wake: ['Mrrp? Oh, hi.'],
   },
 }
 const EMPTY = "This room has no memories yet. Let's make one!"
@@ -125,23 +125,6 @@ export function Pet({ kind }: { kind: PetKind }) {
 
   const parts = useMemo(() => {
     const f = (n: string) => root.getObjectByName(n) ?? undefined
-    let tail: MeshStandardMaterial | null = null
-    root.traverse((o) => {
-      if (!(o instanceof Mesh)) return
-      const m = o.material as MeshStandardMaterial
-      // a house spirit gives off a faint light of its own, so it never looks grey in the shade
-      if (kind === 'mochi' && /^(Fur|Feet)/.test(m.name ?? '')) {
-        const c = m.clone()
-        c.emissive.set('#fff1e0')
-        c.emissiveIntensity = 0.1
-        o.material = c
-      }
-      if (kind === 'mochi' && m.name?.startsWith('Tail')) {
-        tail = m.clone()
-        tail.emissive.set('#ffd36b')
-        o.material = tail
-      }
-    })
     const base = (o?: Object3D) => (o ? o.position.clone() : new Vector3())
     const legs = ['fl', 'fr', 'bl', 'br'].map((n) => f(`leg_${n}_pivot`))
     const feet = [f('foot_l_pivot'), f('foot_r_pivot')]
@@ -160,12 +143,11 @@ export function Pet({ kind }: { kind: PetKind }) {
       sprout: f('sprout_pivot'),
       tail: f('tail_pivot'),
       tongue: f('tongue_pivot'),
-      tailMat: tail as MeshStandardMaterial | null,
     }
   }, [root, kind])
 
   const s = useRef({
-    pos: new Vector3(kind === 'mochi' ? 1.4 : -1.2, 0, kind === 'mochi' ? -1.2 : 1.3),
+    pos: new Vector3(1.3, 0, -1.2),
     heading: 0,
     speed: 0,
     maxSpeed: spec.walk,
@@ -257,21 +239,20 @@ export function Pet({ kind }: { kind: PetKind }) {
   }, [say, sayAt])
 
   const speak = (line: string) => usePet.getState().speak(line, kind)
-  const voice = (n = 2) => (kind === 'dango' ? sfx.yip(n) : sfx.happy())
+  const voice = (n = 2) => (kind === 'dango' ? sfx.yip(n) : sfx.mew())
 
   const sunSpot = () => {
     const win = getLayout(room)?.window ?? 'north'
     const a = WALLS[win].rot
-    // the patch of sun lands about two metres in from the window; the two pets share it
-    const side = kind === 'mochi' ? -0.35 : 0.35
-    return openFloor(-Math.sin(a) * 2 + Math.cos(a) * side, -Math.cos(a) * 2 - Math.sin(a) * side, 0.3)
+    // the patch of sun lands about two metres in from the window
+    return openFloor(-Math.sin(a) * 2, -Math.cos(a) * 2, 0.3)
   }
 
   /** Where the ball sits when this pet carries it. */
   const mouthAt = (out: Vector3) => {
     const st = s.current
     const [mx, my, mz] = spec.mouth
-    const lean = st.lean * (kind === 'mochi' ? 0.06 : 0.1)
+    const lean = st.lean * 0.1
     const c = Math.cos(st.heading)
     const sn = Math.sin(st.heading)
     const z = mz * SCALE
@@ -405,8 +386,8 @@ export function Pet({ kind }: { kind: PetKind }) {
       st.look = toy.pos
       st.excite = MathUtils.damp(st.excite, 1, 4, dt)
       if (now > st.hopAt) {
-        hop(kind === 'mochi' ? 1.25 : 0.75)
-        st.hopAt = now + (kind === 'mochi' ? 0.55 : 0.42) + Math.random() * 0.25
+        hop(kind === 'miso' ? 0.95 : 0.75)
+        st.hopAt = now + (kind === 'miso' ? 0.7 : 0.42) + Math.random() * 0.25
         if (kind === 'dango' && Math.random() < 0.35) sfx.yip(1)
       }
       if (!st.shouted) {
@@ -527,7 +508,7 @@ export function Pet({ kind }: { kind: PetKind }) {
             st.excite = 1
           } else if (trick.step === 1) {
             if (now > st.hopAt && age < 0.55) {
-              hop(kind === 'mochi' ? 1.2 : 0.7)
+              hop(kind === 'miso' ? 0.9 : 0.7)
               st.hopAt = now + 0.4
             }
             if (age > 0.75) {
@@ -588,18 +569,12 @@ export function Pet({ kind }: { kind: PetKind }) {
           break
         case 'dance':
           st.target = null
-          if (kind === 'dango') {
-            // chasing his own tail
-            st.spin = age < 3.2 ? age * 9 : 0
-            st.excite = 1
-            if (age < 3.2 && now > st.hopAt) {
-              hop(0.6)
-              st.hopAt = now + 0.45
-            }
-          } else {
-            st.spin = age < 3.5 ? age * 7 : 0
-            st.squash = Math.sin(age * 16) * 0.06
-            st.wave = age < 3.5 ? 1 : 0
+          // chasing their own tail, with little bounces
+          st.spin = age < 3.2 ? age * (kind === 'miso' ? 7 : 9) : 0
+          st.excite = 1
+          if (age < 3.2 && now > st.hopAt) {
+            hop(kind === 'miso' ? 1.1 : 0.6)
+            st.hopAt = now + (kind === 'miso' ? 0.8 : 0.45)
           }
           if (age > 3.6) {
             usePet.getState().gain(1, kind)
@@ -660,18 +635,11 @@ export function Pet({ kind }: { kind: PetKind }) {
     // wander when nothing else is going on
     if (!st.trick && !watching && st.mode === 'idle' && !st.target && now > st.until) {
       st.look = null
-      const other = petAt[kind === 'mochi' ? 'dango' : 'mochi']
-      const r = Math.random()
-      if (r < 0.1) {
+      // cats nap more
+      if (Math.random() < (kind === 'miso' ? 0.18 : 0.1)) {
         goTo(sunSpot(), spec.walk)
         st.mode = 'walk'
         st.until = -1 // nap on arrival
-      } else if (kind === 'dango' && r < 0.25 && other.x < 50) {
-        // trot over to say hello to Mochi
-        const a = Math.random() * Math.PI * 2
-        goTo(openFloor(other.x + Math.cos(a) * 0.6, other.z + Math.sin(a) * 0.6, 0.3), spec.trot)
-        st.mode = 'walk'
-        st.until = -2 // greet on arrival
       } else {
         for (let i = 0; i < 30; i++) {
           const a = Math.random() * Math.PI * 2
@@ -704,12 +672,6 @@ export function Pet({ kind }: { kind: PetKind }) {
           if (st.until === -1) {
             st.mode = 'sleep'
             st.until = now + 12 + Math.random() * 8
-          } else if (st.until === -2) {
-            st.mode = 'idle'
-            st.look = petAt.mochi.clone()
-            st.excite = 0.8
-            st.until = now + 2.5
-            sfx.yip(1)
           } else {
             st.mode = 'idle'
             st.until = now + 2 + Math.random() * 5
@@ -782,7 +744,7 @@ export function Pet({ kind }: { kind: PetKind }) {
 
     // the walk: cadence rises with speed; stride is chosen so a planted foot doesn't slide
     const vL = Math.max(st.speed, Math.abs(st.turnRate) * 0.06) / SCALE
-    const cadence = kind === 'mochi' ? 2.3 + 1.7 * vL : 1.9 + 1.5 * vL
+    const cadence = kind === 'miso' ? 1.7 + 1.5 * vL : 1.9 + 1.5 * vL
     if (vL > 0.004) st.gait = (st.gait + cadence * dt) % 1
     const moving = vL > 0.02
     const ampK = MathUtils.clamp(vL / 0.05, 0, 1)
@@ -791,8 +753,7 @@ export function Pet({ kind }: { kind: PetKind }) {
     g.rotation.y = st.heading + st.spin
 
     const breathe = Math.sin(t * (asleep ? 1.6 : 2.6)) * (asleep ? 0.03 : 0.015)
-    if (kind === 'mochi') poseMochi(dt, t, vL, cadence, moving, ampK, breathe, asleep)
-    else poseDango(dt, t, vL, cadence, moving, ampK, breathe, asleep)
+    pose(dt, t, vL, cadence, moving, ampK, breathe, asleep)
 
     // blink, or keep the eyes shut while asleep; happy eyes squeeze to smiles
     st.blinkT -= dt
@@ -860,67 +821,13 @@ export function Pet({ kind }: { kind: PetKind }) {
       cm.instanceMatrix.needsUpdate = true
     }
 
-    if (kind === 'mochi' && parts.tailMat)
-      parts.tailMat.emissiveIntensity = MathUtils.damp(parts.tailMat.emissiveIntensity, st.glow ? 3 + Math.sin(t * 9) : 0.35, 6, dt)
   })
 
-  // -------------------------------------------------------------- Mochi: a round biped
-  function poseMochi(dt: number, t: number, vL: number, cadence: number, moving: boolean, ampK: number, breathe: number, asleep: boolean) {
+  // -------------------------------------------------------------- the rig: four legs, head, ears, tail
+  function pose(dt: number, t: number, vL: number, cadence: number, moving: boolean, ampK: number, breathe: number, asleep: boolean) {
     const st = s.current
-    const A = vL / (4 * cadence) // stride half-length, model units
-    const lift = Math.min(0.035, A * 0.9 + 0.004) * ampK
-    parts.feet.forEach((f, i) => {
-      if (!f) return
-      const u = (st.gait + i * 0.5) % 1
-      let z: number
-      let y = 0
-      if (u < 0.5) z = A * (1 - 4 * u)
-      else {
-        const k = smooth((u - 0.5) * 2)
-        z = -A + 2 * A * k
-        y = lift * Math.sin(Math.PI * (u - 0.5) * 2)
-      }
-      const b = parts.feetAt[i]
-      f.position.set(b.x, b.y + y, b.z + z)
-      f.rotation.x = MathUtils.damp(f.rotation.x, u >= 0.5 ? -y * 8 : 0, 20, dt)
-    })
-    const sq = st.squash + breathe + (asleep ? -0.08 : 0) - st.bite * 0.06
-    if (parts.body) {
-      const u = st.gait
-      // weight shifts over the planted foot; the body rides lowest as each foot lands
-      const bob = Math.abs(Math.sin(2 * Math.PI * u)) * A * 0.45 * ampK
-      parts.body.position.set(parts.bodyAt.x, parts.bodyAt.y + bob - st.lean * 0.02, parts.bodyAt.z)
-      parts.body.scale.set(1 - sq * 0.5 + st.happy * 0.02, 1 + sq, 1 - sq * 0.5)
-      parts.body.rotation.z = moving ? Math.sin(2 * Math.PI * u) * 0.1 * ampK : asleep ? 0.18 : Math.sin(t * 0.7) * 0.03
-      parts.body.rotation.x = MathUtils.damp(parts.body.rotation.x, Math.min(0.18, vL * 0.14) + st.lean * 0.42 + st.bite * 0.12, 10, dt)
-    }
-    const carrying = toy.mode === 'carried' && toy.by === kind
-    parts.arms.forEach((a, i) => {
-      if (!a) return
-      // arm_r (+x) raises with +z, arm_l with -z
-      const sign = i === 0 ? -1 : 1
-      let zTarget = 0
-      let xTarget = moving ? Math.sin(2 * Math.PI * (st.gait + i * 0.5)) * 0.5 * ampK : 0
-      const waving = st.wave === 1 || (usePet.getState().menu === kind && !asleep)
-      if (st.wave === 2) {
-        zTarget = 0.5 + Math.abs(Math.sin(t * 9 + i * 1.6)) * 0.35 // patting a full tummy
-        xTarget = -0.6
-      } else if (carrying) {
-        zTarget = 0.35
-        xTarget = -1.1 // hugging the ball
-      } else if (waving && (i === 1 || st.spin)) zTarget = 1.55 + Math.sin(t * 12) * 0.35
-      else if (st.excite > 0.5) zTarget = 0.9 + Math.sin(t * 14 + i) * 0.4
-      a.rotation.z = MathUtils.damp(a.rotation.z, sign * zTarget, 10, dt)
-      a.rotation.x = MathUtils.damp(a.rotation.x, xTarget, 10, dt)
-    })
-    if (parts.sprout) parts.sprout.rotation.z = Math.sin(t * 2.2) * 0.15 + (moving ? Math.sin(2 * Math.PI * st.gait) * 0.25 : 0)
-    if (parts.tail) parts.tail.rotation.y = Math.sin(t * (st.glow || st.excite > 0.5 ? 14 : 4)) * 0.35
-  }
-
-  // -------------------------------------------------------------- Dango: a trotting pup
-  function poseDango(dt: number, t: number, vL: number, cadence: number, moving: boolean, ampK: number, breathe: number, asleep: boolean) {
-    const st = s.current
-    const L = 0.15 // hip to paw
+    const cat = kind === 'miso'
+    const L = cat ? 0.16 : 0.15 // hip to paw
     const theta = Math.asin(MathUtils.clamp(vL / (4 * cadence * L), 0, 0.85))
     const lift = Math.min(0.045, theta * 0.08 + 0.006) * ampK
     // trot: diagonal pairs move together
@@ -978,20 +885,30 @@ export function Pet({ kind }: { kind: PetKind }) {
       const nod = st.lean * 0.62 + st.bite * 0.22 + lie * 0.3 + sit * 0.42 - Math.sin(4 * Math.PI * u) * 0.03 * ampK
       parts.head.rotation.x = MathUtils.damp(parts.head.rotation.x, nod, 12, dt)
     }
-    // floppy ears on a spring: they swing with the bob, lift when excited, droop when asleep
+    // ears on a spring: Dango's flop with the bob, lift when excited, droop when asleep;
+    // Miso's stand up and flick now and then, and flatten back a little when she's after something
     parts.ears.forEach((e, i) => {
       if (!e) return
       const sign = i === 0 ? -1 : 1
       const bodyY = parts.body?.position.y ?? 0
       const accel = (bodyY - st.lastBob) / Math.max(dt, 1e-3)
-      const rest = sign * (st.excite * 0.55 - lie * 0.2 + (moving ? 0.15 * ampK : 0))
-      st.earVel[i] += ((rest - st.earAng[i]) * 90 - st.earVel[i] * 9 + sign * accel * 6) * dt
+      const rest = cat
+        ? sign * (lie * 0.25 + st.excite * 0.18)
+        : sign * (st.excite * 0.55 - lie * 0.2 + (moving ? 0.15 * ampK : 0))
+      if (cat && !asleep && Math.random() < dt * 0.35) st.earVel[i] += sign * 14 // a flick
+      st.earVel[i] += ((rest - st.earAng[i]) * (cat ? 220 : 90) - st.earVel[i] * (cat ? 16 : 9) + sign * accel * (cat ? 1 : 6)) * dt
       st.earAng[i] += st.earVel[i] * dt
       e.rotation.z = st.earAng[i]
-      e.rotation.x = MathUtils.damp(e.rotation.x, moving ? -0.25 * ampK : 0, 6, dt) // streaming back as he runs
+      e.rotation.x = MathUtils.damp(e.rotation.x, moving ? (cat ? -0.12 : -0.25) * ampK : 0, 6, dt) // streaming back at a run
     })
     st.lastBob = parts.body?.position.y ?? 0
-    if (parts.tail) {
+    if (parts.tail && cat) {
+      // a slow sway; a swish when she's excited; curled round her when she sleeps
+      const want = asleep || lie > 0.5 ? 1.25 : st.excite > 0.5 ? Math.sin(t * 7) * 0.45 : Math.sin(t * 1.4) * 0.3 + Math.sin(t * 0.37) * 0.15
+      parts.tail.rotation.y = MathUtils.damp(parts.tail.rotation.y, want, asleep ? 2 : 10, dt)
+      parts.tail.rotation.x = MathUtils.damp(parts.tail.rotation.x, lie * 1.25 + sit * 0.9 - (moving ? 0.15 : 0), 4, dt)
+      parts.tail.rotation.z = Math.sin(t * 1.1) * 0.12
+    } else if (parts.tail) {
       const fast = st.excite > 0.5 || st.happy > 0.5 || st.sit > 0.5
       const amp = asleep ? 0.06 : fast ? 0.7 : 0.35
       parts.tail.rotation.y = Math.sin(t * (asleep ? 1.5 : fast ? 19 : 7)) * amp
@@ -1039,8 +956,8 @@ export function Pet({ kind }: { kind: PetKind }) {
       >
         <primitive object={root} />
         {/* a bigger, invisible target so they're easy to click */}
-        <mesh position={[0, kind === 'mochi' ? 0.2 : 0.25, kind === 'mochi' ? 0 : 0.04]} visible={false}>
-          <sphereGeometry args={[kind === 'mochi' ? 0.24 : 0.27, 10, 8]} />
+        <mesh position={[0, 0.26, 0.04]} visible={false}>
+          <sphereGeometry args={[0.27, 10, 8]} />
         </mesh>
         {bubble && (
           <Html position={[0, spec.top, 0]} center zIndexRange={[20, 0]} className="mochi-say-wrap">
