@@ -160,11 +160,19 @@ const UNMERGED: readonly string[] = ['mochi']
  */
 function mergeStatic(root: Object3D) {
   root.updateMatrixWorld(true)
-  const inv = new Matrix4().copy(root.matrixWorld).invert()
+  // the model itself, then each moving part (a drawer, a door, a lid), merged on its own
+  const owners: Object3D[] = [root]
+  root.traverse((o) => o !== root && /_pivot$/.test(o.name) && owners.push(o))
+  for (const owner of owners) mergeUnder(owner)
+}
+
+function mergeUnder(owner: Object3D) {
+  const inv = new Matrix4().copy(owner.matrixWorld).invert()
   const groups = new Map<string, { material: Material; cast: boolean; ink: boolean; meshes: Mesh[] }>()
-  root.traverse((o) => {
+  owner.traverse((o) => {
     if (!(o instanceof Mesh) || Array.isArray(o.material) || o.userData.photo) return
-    for (let p: Object3D | null = o; p && p !== root; p = p.parent) if (KEEP.test(p.name)) return
+    // a part of some other moving piece (or one the code swaps) is not this owner's to merge
+    for (let p: Object3D | null = o; p && p !== owner; p = p.parent) if (KEEP.test(p.name)) return
     if (o.matrixWorld.determinant() < 0) return
     const key = `${o.material.uuid}|${o.castShadow}`
     let g = groups.get(key)
@@ -190,7 +198,7 @@ function mergeStatic(root: Object3D) {
     mesh.castShadow = g.cast
     mesh.receiveShadow = !g.ink
     if (g.ink) mesh.raycast = () => {}
-    root.add(mesh)
+    owner.add(mesh)
     for (const old of g.meshes) old.parent?.remove(old)
   }
 }

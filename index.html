@@ -4,10 +4,82 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#3a2a4a" />
+    <meta name="description" content="Build a cosy 3D house for everything you want to remember: boxes, diaries, time capsules and a little house spirit called Mochi." />
     <title>Memory House</title>
+    <link rel="preload" href="/poster.jpg" as="image" fetchpriority="high" />
+    <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* The first screen, drawn before any script arrives: a picture of the room and the landing's
+         opening words. The live room and the real landing take over as soon as they're ready. */
+      @font-face { font-family: 'Fredoka'; font-weight: 300 700; font-display: swap; src: url('/fonts/fredoka-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Nunito'; font-weight: 200 1000; font-display: swap; src: url('/fonts/nunito-latin.woff2') format('woff2'); }
+      html, body { margin: 0; height: 100%; background: #3a2a4a; }
+      #root { height: 100%; background: #fbeff0 url('/poster.jpg') 57% 42% / cover no-repeat; }
+      #shell {
+        position: fixed; inset: 0; z-index: 90; display: flex; align-items: center;
+        padding: 110px clamp(20px, 5vw, 64px) 120px; box-sizing: border-box;
+        font-family: 'Nunito', ui-rounded, system-ui, sans-serif; color: #3a2a4a;
+        background: linear-gradient(90deg, #fffaf5 0%, rgba(255, 250, 245, 0.95) 32%, rgba(255, 250, 245, 0.5) 50%, rgba(255, 250, 245, 0) 68%);
+        transition: opacity 0.4s;
+      }
+      #shell.gone { opacity: 0; pointer-events: none; }
+      #shell .mark {
+        position: fixed; top: 20px; left: clamp(20px, 5vw, 64px); display: inline-flex; align-items: center; gap: 10px;
+        padding: 6px 14px 6px 8px; border-radius: 999px; background: rgba(255, 250, 245, 0.82);
+        font-family: 'Fredoka', 'Nunito', ui-rounded, sans-serif; font-weight: 600; font-size: 1.1875rem; letter-spacing: -0.01em;
+      }
+      #shell .mark svg { width: 28px; height: 28px; }
+      #shell .copy { max-width: 620px; }
+      #shell h1 {
+        margin: 0; max-width: 12ch; font-family: 'Fredoka', 'Nunito', ui-rounded, sans-serif; font-weight: 600;
+        font-size: clamp(2.8rem, 6vw, 5.25rem); line-height: 0.98; letter-spacing: -0.03em; color: #1f1529;
+      }
+      #shell h1 em { font-style: normal; color: #c93f6f; }
+      #shell p { max-width: 33rem; margin: 24px 0 30px; font-size: clamp(1.05rem, 1.35vw, 1.1875rem); line-height: 1.55; color: #4d3d5e; }
+      #shell .wait {
+        display: inline-flex; align-items: center; gap: 10px; padding: 0.9em 1.5em; border-radius: 999px;
+        background: #1f1529; color: #fffaf5; font-weight: 700; opacity: 0.85;
+      }
+      #shell .wait i { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid rgba(255, 250, 245, 0.35); border-top-color: #fffaf5; animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (max-width: 820px) {
+        #shell { align-items: flex-end; background: linear-gradient(0deg, #fffaf5 0%, rgba(255, 250, 245, 0.96) 58%, rgba(255, 250, 245, 0.2) 88%); }
+      }
+      @media (prefers-reduced-motion: reduce) { #shell .wait i { animation: none; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="shell" aria-hidden="true">
+      <span class="mark">
+        <svg viewBox="0 0 32 32"><path d="M5 15 16 5l11 10v12H5Z" fill="#ffe4ec" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" /><rect x="13" y="19" width="6" height="8" rx="1.5" fill="#f4a6b8" stroke="currentColor" stroke-width="2" /></svg>
+        Memory House
+      </span>
+      <div class="copy">
+        <h1 id="shell-h1">Build a house for <em>everything</em> you want to remember.</h1>
+        <p id="shell-p">Room by room, box by box. Drop in photos and voice notes, write in a diary, seal letters for later. It's all yours, and it all stays put.</p>
+        <span class="wait"><i></i> Opening the door…</span>
+      </div>
+    </div>
+    <script>
+      // greet someone coming back by name, as the real landing will; links to a friend's lock or a
+      // shared house have screens of their own
+      ;(function () {
+        var shell = document.getElementById('shell')
+        if (/[?&](ask|house)=/.test(location.search)) return shell.remove()
+        try {
+          var p = JSON.parse(localStorage.getItem('memory-house-v2') || '{}').state.profile
+          if (!p) return
+          var h1 = document.getElementById('shell-h1')
+          h1.textContent = 'Welcome back, '
+          var em = document.createElement('em')
+          em.textContent = p.name || 'friend'
+          h1.append(em, '.')
+          document.getElementById('shell-p').textContent = (p.houseName || 'Your house') + ' is just as you left it. Mochi has probably been napping in the sunbeam.'
+        } catch (e) {}
+      })()
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -55,3 +55,39 @@ export function closeInspect(after?: () => void) {
     },
   })
 }
+
+let leaning = false
+
+/**
+ * Step up to a piece of furniture to look into an open drawer or cupboard. The room stays
+ * usable (you can still drag to look around); `leanBack` returns to the middle.
+ */
+export function leanTo(target: Vector3, front: Vector3, dist: number, above: number) {
+  const eye = target.clone().addScaledVector(front, dist)
+  eye.y = MathUtils.clamp(target.y + above, 1.0, 2.1)
+  eye.x = MathUtils.clamp(eye.x, -3.3, 3.3)
+  eye.z = MathUtils.clamp(eye.z, -3.3, 3.3)
+  const d = target.clone().sub(eye)
+  gsap.killTweensOf(cam.pos)
+  gsap.killTweensOf(cam, 'targetYaw,targetPitch')
+  gsap.to(cam.pos, { x: eye.x, y: eye.y, z: eye.z, duration: 0.9, ease: 'power3.inOut' })
+  gsap.to(cam, {
+    targetYaw: shortest(cam.yaw, Math.atan2(-d.x, -d.z)),
+    targetPitch: Math.atan2(d.y, Math.hypot(d.x, d.z)),
+    duration: 0.9,
+    ease: 'power3.inOut',
+  })
+  leaning = true
+}
+
+export function leanBack() {
+  if (!leaning) return
+  leaning = false
+  gsap.killTweensOf(cam.pos)
+  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: 0.9, ease: 'power3.inOut' })
+  gsap.to(cam, { targetPitch: -0.06, duration: 0.9, ease: 'power3.inOut' })
+}
+// a trip to another room puts the camera back in the middle by itself
+useStore.subscribe((s, prev) => {
+  if (s.room !== prev.room) leaning = false
+})

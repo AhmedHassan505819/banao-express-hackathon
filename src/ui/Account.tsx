@@ -4,7 +4,7 @@ import { cloudEnabled, googleEnabled, sendMagicLink, signInWithGoogle, signOut, 
 import { useStore } from '../store'
 
 /** Your house and your account: sign in to keep it on every device, start over, or visit the sample. */
-export function AccountDialog({ onClose, onNewHouse, onSample }: { onClose: () => void; onNewHouse: () => void; onSample: () => void }) {
+export function AccountDialog({ onClose, onNewHouse, onSample, signInOnly = false }: { onClose: () => void; onNewHouse: () => void; onSample: () => void; signInOnly?: boolean }) {
   const profile = useStore((s) => s.profile)
   const { user, sync } = useAccount()
   const [email, setEmail] = useState('')
@@ -29,12 +29,12 @@ export function AccountDialog({ onClose, onNewHouse, onSample }: { onClose: () =
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal account" role="dialog" aria-modal="true" aria-labelledby="account-title" onClick={(e) => e.stopPropagation()}>
         <header className="account-head">
-          <h2 id="account-title">{profile?.houseName ?? 'The sample house'}</h2>
+          <h2 id="account-title">{signInOnly && !user ? 'Sign in' : (profile?.houseName ?? 'The sample house')}</h2>
           <button className="icon-btn" aria-label="Close" onClick={onClose}>
             <X size={16} strokeWidth={2.5} />
           </button>
         </header>
-        {profile && <p className="muted">Lived in by {profile.name} since {new Date(profile.since).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}.</p>}
+        {profile && !signInOnly && <p className="muted">Lived in by {profile.name} since {new Date(profile.since).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}.</p>}
 
         <section className="account-cloud">
           {!cloudEnabled ? (
@@ -60,7 +60,11 @@ export function AccountDialog({ onClose, onNewHouse, onSample }: { onClose: () =
             </p>
           ) : (
             <>
-              <p className="account-lede">Sign in to keep {profile ? 'your house' : 'a house'} on every device. Your photos and voice notes come too.</p>
+              <p className="account-lede">
+                {signInOnly && !profile
+                  ? "We'll email you a link. Open it and the house saved to your account comes back, photos and voice notes too."
+                  : `Sign in to keep ${profile ? 'your house' : 'a house'} on every device. Your photos and voice notes come too.`}
+              </p>
               {googleEnabled && (
                 <button className="google" onClick={() => void signInWithGoogle().catch((e: Error) => setError(e.message))}>
                   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
@@ -89,14 +93,14 @@ export function AccountDialog({ onClose, onNewHouse, onSample }: { onClose: () =
           {error && <p className="account-error">{error}</p>}
         </section>
 
-        <div className="modal-actions spread">
+        {!signInOnly && <div className="modal-actions spread">
           <button className="ghost small" onClick={onSample}>
             Visit the sample house
           </button>
           <button className="ghost small danger" onClick={onNewHouse}>
             Start a new house
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   )

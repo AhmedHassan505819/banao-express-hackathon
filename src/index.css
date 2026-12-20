@@ -87,6 +87,10 @@ html, body, #root {
   user-select: none;
   -webkit-user-select: none;
 }
+/* until the live room is drawn, a picture of it (see index.html) */
+#root { background: #fbeff0 url('/poster.jpg') 57% 42% / cover no-repeat; }
+/* the static first screen already showed the opening words: don't make them rise in again */
+[data-shelled] .lp-copy { animation: none; }
 
 ::selection { background: #ffd6e4; color: var(--ink); }
 :focus-visible { outline: 3px solid #8ecbff; outline-offset: 2px; }

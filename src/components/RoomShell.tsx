@@ -7,7 +7,7 @@ import { windowTexture } from '../windowView'
 import { Sunlight } from './Sunlight'
 import { Ink, Paint } from './toon'
 import { Songbird } from './Songbird'
-import { Curtain } from './WindowLife'
+import { Curtains } from './WindowLife'
 
 const SIZE = ROOM_HALF * 2
 const PANEL_H = 1.0 // wainscoting height
@@ -142,11 +142,7 @@ function Window({ wall, accent }: { wall: Wall; accent: string }) {
           <cylinderGeometry args={[0.018, 0.018, w + 1.3, 12]} />
           <meshStandardMaterial color="#c9a27e" metalness={0.6} roughness={0.35} />
         </mesh>
-        {([-1, 1] as const).map((s) => (
-          <group key={s} position={[s * (w / 2 + 0.33), -0.2, 0.13]}>
-            <Curtain side={s} length={h + 0.85} accent={accent} />
-          </group>
-        ))}
+        <Curtains w={w} h={h} accent={accent} />
         <Suspense fallback={null}>
           <Songbird sillY={-h / 2 - 0.06} span={w / 2 - 0.25} />
         </Suspense>

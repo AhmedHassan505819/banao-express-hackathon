@@ -10,6 +10,7 @@ import { loadVisit } from './share'
 import { VISIT } from './visit'
 import { BurnFlash, VisitDoor } from './ui/Visit'
 import { ShareDialog } from './ui/ShareDialog'
+import { SleepOverlay } from './ui/Sleep'
 import { useQuality } from './quality'
 import { Experience } from './components/Experience'
 import { useStore, type Saved } from './store'
@@ -70,6 +71,16 @@ export default function App() {
   const visitOwner = useStore((s) => s.profile?.name ?? '')
 
   useEffect(() => void initCloud(), [])
+
+  // the real page is here: let the static first screen from index.html go
+  useEffect(() => {
+    const shell = document.getElementById('shell')
+    if (!shell) return
+    document.documentElement.dataset.shelled = ''
+    shell.classList.add('gone')
+    const id = setTimeout(() => shell.remove(), 450)
+    return () => clearTimeout(id)
+  }, [])
 
   // with the first room on screen, fetch the rest of the house in the background (not mid-onboarding,
   // where the room previews need the bandwidth)
@@ -215,7 +226,7 @@ export default function App() {
               ) : (
                 <span>
                   {VISIT && <b>Visiting {houseName} · </b>}
-                  {TOUCH ? 'Drag to look around · Tap a memory to open it · Tap Mochi to play' : 'Drag to look around · Click a memory to open it · Click Mochi to play'}
+                  {TOUCH ? 'Drag to look around · Tap memories, drawers, lamps and the bed' : 'Drag to look around · Click memories, drawers, lamps, curtains and the bed'}
                 </span>
               )}
             </footer>
@@ -232,11 +243,12 @@ export default function App() {
       {mode === 'visit' && <VisitDoor state={visit} houseName={houseName} owner={visitOwner} onEnter={enter} />}
       {sharing && <ShareDialog onClose={() => setSharing(false)} />}
       <BurnFlash />
+      {mode === 'house' && <SleepOverlay />}
       {mode === 'landing' && (
         <Landing loading={loading} progress={progress} onBuild={build} onEnter={enter} onSample={sample} onSignIn={() => setAccount(true)} />
       )}
       {mode === 'onboarding' && <Onboarding loading={loadingNow} progress={progress} initialName={firstName} onBack={abandon} onDone={movedIn} />}
-      {account && <AccountDialog onClose={() => setAccount(false)} onNewHouse={() => build()} onSample={sample} />}
+      {account && <AccountDialog signInOnly={mode === 'landing'} onClose={() => setAccount(false)} onNewHouse={() => build()} onSample={sample} />}
       <ConfirmDialog />
 
       <div className="bar top" />

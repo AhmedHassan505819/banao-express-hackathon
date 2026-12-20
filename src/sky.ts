@@ -93,8 +93,11 @@ export const sky = {
   overcast: 0,
 }
 
+/** A time of day held for a while, whatever the setting says (waking up to morning after a sleep). */
+export const skyOverride: { time: Exclude<TimeChoice, 'auto'> | null; until: number } = { time: null, until: 0 }
+
 export function skyTargets() {
-  const time = useSky.getState().time
+  const time = skyOverride.time && Date.now() < skyOverride.until ? skyOverride.time : useSky.getState().time
   const e = time === 'auto' ? elevationAt(new Date()) : PINNED[time]
   const w = currentWeather()
   return {

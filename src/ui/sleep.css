@@ -1,0 +1,30 @@
+/* ------------------------------------------------ going to sleep */
+.sleep {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 30%, #2c2350 0%, #140f26 70%);
+  color: #f5eefc;
+  animation: sleep-in 1.4s ease both;
+}
+.sleep.morning { animation: sleep-out 2.2s ease 0.4s both; background: radial-gradient(ellipse at 50% 70%, #ffd9a8 0%, #f7b7a3 45%, #2c2350 100%); transition: background 0.8s; }
+@keyframes sleep-in { from { opacity: 0; } }
+@keyframes sleep-out { to { opacity: 0; } }
+.sleep p { position: absolute; bottom: 22%; margin: 0; font-family: var(--font-display); font-size: clamp(1.5rem, 4vw, 2.25rem); font-weight: 600; letter-spacing: -0.01em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
+.sleep.morning p { color: #3a2a4a; text-shadow: 0 2px 18px rgba(255, 255, 255, 0.5); }
+.sleep-sky i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff8dd; box-shadow: 0 0 6px 1px rgba(255, 248, 221, 0.6); animation: twinkle 2.4s ease-in-out infinite; }
+.sleep.morning .sleep-sky { opacity: 0; transition: opacity 0.8s; }
+@keyframes twinkle { 50% { opacity: 0.25; } }
+.sleep-z { position: absolute; top: 34%; left: 50%; font-family: var(--font-display); font-weight: 600; color: #cfc4ff; }
+.sleep-z span { position: absolute; opacity: 0; animation: z-float 2.4s ease-in infinite; }
+.sleep-z span:nth-child(1) { font-size: 1.4rem; }
+.sleep-z span:nth-child(2) { font-size: 2rem; animation-delay: 0.8s; }
+.sleep-z span:nth-child(3) { font-size: 2.8rem; animation-delay: 1.6s; }
+.sleep.morning .sleep-z { display: none; }
+@keyframes z-float { 0% { opacity: 0; translate: 0 0; } 25% { opacity: 1; } 100% { opacity: 0; translate: 60px -120px; } }
+@media (prefers-reduced-motion: reduce) {
+  .sleep-sky i, .sleep-z span { animation: none; opacity: 1; }
+}

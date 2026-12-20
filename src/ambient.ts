@@ -5,6 +5,7 @@
  */
 
 import { Color } from 'three'
+import { homeFx } from './homeFx'
 import { sky, tickSky } from './sky'
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
@@ -112,7 +113,8 @@ export function tickAmbient(dt: number) {
   uniforms.uBreeze.value = a.breeze
   // sunlight through the window: dimmed by passing clouds and grey skies, only a faint moonbeam at night
   const light = a.sun * sky.day * (1 - 0.85 * sky.overcast) + 0.3 * sky.night * (1 - 0.7 * sky.overcast)
-  uniforms.uSun.value = light
+  // drawn curtains let only a thin glow round their edges
+  uniforms.uSun.value = light * (0.1 + 0.9 * homeFx.curtain)
   sunColor.copy(SUN).lerp(GOLD, sky.golden * 0.85).lerp(GREY, sky.overcast * sky.day * 0.6).lerp(MOON, sky.night)
 }
 

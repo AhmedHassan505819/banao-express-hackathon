@@ -13,7 +13,9 @@ import { CameraRig } from './CameraRig'
 import { Door } from './Door'
 import { Item } from './Item'
 import { Mochi } from './Mochi'
-import { Model } from './Model'
+import { Decor, LIGHT_ONLY } from './Furniture'
+import { useHome } from '../home'
+import { homeFx } from '../homeFx'
 import { RoomShell, SUN_LOCAL } from './RoomShell'
 import { Slot } from './Slot'
 import { AmbientDriver } from './WindowLife'
@@ -44,13 +46,16 @@ const SKY_DAY = new Color('#fff8f0')
 const SKY_NIGHT = new Color('#7f8fcf')
 
 /** A point light; fire and candle flames flicker a little. */
-function Lamp({ pos, color, intensity, distance, flicker }: { pos: [number, number, number]; color: string; intensity: number; distance: number; flicker: number }) {
+function Lamp({ pos, color, intensity, distance, flicker, switchKey }: { pos: [number, number, number]; color: string; intensity: number; distance: number; flicker: number; switchKey: string }) {
   const ref = useRef<PointLight>(null)
-  useFrame(({ clock }) => {
+  const on = useHome((s) => s.lights[switchKey] !== false)
+  const level = useRef(on ? 1 : 0)
+  useFrame(({ clock }, dt) => {
     if (!ref.current) return
     const t = clock.elapsedTime
+    level.current = MathUtils.damp(level.current, on ? 1 : 0, 9, dt)
     const wobble = flicker ? 1 + flicker * (Math.sin(t * 7.3) * 0.06 + Math.sin(t * 13.1 + 1.7) * 0.05 + Math.sin(t * 23.7) * 0.03) : 1
-    ref.current.intensity = intensity * wobble * lampBoost()
+    ref.current.intensity = intensity * wobble * lampBoost() * level.current
   })
   return <pointLight ref={ref} position={pos} color={color} intensity={intensity} distance={distance} decay={2} />
 }
@@ -95,15 +100,20 @@ export function Experience({ live = true }: { live?: boolean }) {
   const lamps = useMemo(() => {
     if (!layout) return []
     return layout.decor
-      .filter((d) => d.model in LAMPS)
-      .sort((a, b) => LAMP_ORDER.indexOf(a.model) - LAMP_ORDER.indexOf(b.model))
+      .map((d, index) => ({ d, index }))
+      .filter(({ d }) => d.model in LAMPS)
+      .sort((a, b) => LAMP_ORDER.indexOf(a.d.model) - LAMP_ORDER.indexOf(b.d.model))
       .slice(0, 3)
-      .map((d) => {
+      .map(({ d, index }) => {
         const l = LAMPS[d.model as keyof typeof LAMPS]
         const r = d.rot ?? 0
-        return { ...l, pos: [d.pos[0] + Math.sin(r) * l.out, d.pos[1] + l.y, d.pos[2] + Math.cos(r) * l.out] as [number, number, number] }
+        return { ...l, switchKey: `${room}:${index}`, pos: [d.pos[0] + Math.sin(r) * l.out, d.pos[1] + l.y, d.pos[2] + Math.cos(r) * l.out] as [number, number, number] }
       })
-  }, [layout])
+  }, [layout, room])
+  // every lamp in the room, lit or not, for the room's overall glow after dark
+  const lampKeys = useMemo(() => (layout ? layout.decor.flatMap((d, i) => (d.model in LAMPS || LIGHT_ONLY.includes(d.model) ? [`${room}:${i}`] : [])) : []), [layout, room])
+  const curtainsDrawn = useHome((s) => !!s.curtains[room])
+  const lightsState = useHome((s) => s.lights)
 
   // the sun dims while a cloud drifts across it, warms at golden hour and gives way to moonlight;
   // the room's fill light fades with it and a warm glow from the ceiling takes over after dark
@@ -111,13 +121,17 @@ export function Experience({ live = true }: { live?: boolean }) {
   const hemiRef = useRef<HemisphereLight>(null)
   const nightGlow = useRef<PointLight>(null)
   const scene = useThree((s) => s.scene)
-  useFrame(() => {
+  useFrame((_, dt) => {
     const { day, golden, night, overcast } = sky
+    homeFx.curtain = MathUtils.damp(homeFx.curtain, curtainsDrawn ? 0 : 1, 2.2, dt)
+    const lit = lampKeys.length ? lampKeys.filter((k) => lightsState[k] !== false).length / lampKeys.length : 1
+    homeFx.lamps = MathUtils.damp(homeFx.lamps, lit, 6, dt)
+    const through = 0.22 + 0.78 * homeFx.curtain
     // the soft studio light that fills the room by day is most of what has to go at night
     scene.environmentIntensity = (1 - 0.72 * night) * (1 - 0.18 * overcast * day)
     const sun = sunLight.current
     if (sun) {
-      sun.intensity = 2.4 * (0.35 + 0.65 * ambient.sun) * day * (1 - 0.6 * overcast) + 0.55 * night
+      sun.intensity = (2.4 * (0.35 + 0.65 * ambient.sun) * day * (1 - 0.6 * overcast) + 0.55 * night) * through
       sun.color.copy(SUN_DAY).lerp(SUN_GOLD, golden).lerp(MOON, night)
     }
     if (ambientRef.current) ambientRef.current.intensity = 0.2 - 0.12 * night
@@ -125,7 +139,9 @@ export function Experience({ live = true }: { live?: boolean }) {
       hemiRef.current.intensity = 0.5 * (1 - 0.65 * night) * (1 - 0.15 * overcast)
       hemiRef.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, night)
     }
-    if (nightGlow.current) nightGlow.current.intensity = 1.5 * night + 0.6 * overcast * day
+    // the room's warm glow after dark comes from its lamps: switch them all off and it's moonlight only
+    if (nightGlow.current) nightGlow.current.intensity = (1.5 * night + 0.6 * overcast * day) * (0.12 + 0.88 * homeFx.lamps)
+    scene.environmentIntensity *= 0.55 + 0.45 * Math.max(homeFx.curtain * (1 - night), 0.6 + 0.4 * homeFx.lamps)
   })
 
   if (!layout) return null
@@ -176,7 +192,7 @@ export function Experience({ live = true }: { live?: boolean }) {
         <RoomShell layout={layout} />
 
         {layout.decor.map((d, i) => (
-          <Model key={`${room}-decor-${i}`} name={d.model} accent={def.accent} position={d.pos} rotation={[0, d.rot ?? 0, 0]} />
+          <Decor key={`${room}-decor-${i}`} room={room} index={i} name={d.model} accent={def.accent} position={d.pos} rotation={[0, d.rot ?? 0, 0]} lampKeys={lampKeys} />
         ))}
         {layout.doors.map((d) => (
           <Door key={`${room}-${d.wall}-${d.to}`} door={d} color={def.accent} />

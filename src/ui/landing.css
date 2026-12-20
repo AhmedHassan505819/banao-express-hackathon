@@ -502,3 +502,4 @@
   .lp-caption { transition: none; filter: none; }
   .lp-copy, .lp-scroll svg, .ob-card, .ob-say img, .coach, .pet-menu, .mochi-say { animation: none; }
 }
+.lp-back { margin-top: 6px; }

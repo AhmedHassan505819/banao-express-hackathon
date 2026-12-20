@@ -91,7 +91,11 @@ const uploaded = new Set<string>(JSON.parse(localStorage.getItem(UPLOADED) ?? '[
 
 function blobIds(data: Saved) {
   const ids = new Set<string>()
-  for (const m of Object.values(data.memories)) for (const t of m.things) for (const id of [t.photo, t.video, t.audio]) if (id && /^(img|vid|aud):/.test(id)) ids.add(id)
+  for (const m of Object.values(data.memories)) {
+    for (const t of m.things) for (const id of [t.photo, t.video, t.audio]) if (id && /^(img|vid|aud):/.test(id)) ids.add(id)
+    // a locked memory's files travel as their encrypted copies
+    if (m.vault && 'blobs' in m.vault) for (const b of m.vault.blobs) ids.add(`sealed:${b}`)
+  }
   return ids
 }
 

@@ -166,6 +166,14 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
                   Start a new house instead
                 </button>
               </div>
+              {cloudEnabled && !user && (
+                <p className="lp-note lp-back">
+                  <button className="lp-link inline" onClick={onSignIn}>
+                    Sign in
+                  </button>{' '}
+                  to keep it safe and open it on any device.
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -183,6 +191,14 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
                   {loading ? `Loading the sample house… ${Math.round(progress)}%` : 'Or look around a sample house first'}
                 </button>
               </p>
+              {cloudEnabled && !user && (
+                <p className="lp-note lp-back">
+                  Been here before?{' '}
+                  <button className="lp-link inline" onClick={onSignIn}>
+                    Sign in and your house comes back
+                  </button>
+                </p>
+              )}
             </>
           )}
         </div>

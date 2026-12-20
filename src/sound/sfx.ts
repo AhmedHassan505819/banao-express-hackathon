@@ -322,4 +322,37 @@ export const sfx = {
       burst(g, { kind: 'brown', filter: 'lowpass', freq: 900, at: t + 0.05, attack: 0.25, decay: 1.4, gain: 0.5, wet: 0.2 })
       for (let i = 0; i < 14; i++) burst(g, { freq: rand(1800, 4200), q: 6, at: t + 0.15 + Math.random() * 1.3, decay: 0.02, gain: rand(0.04, 0.1) })
     }),
+
+  /** A wooden drawer running out (or in) on its runners, with a soft knock at the end. */
+  drawer: (open: boolean) =>
+    play((g, t) => {
+      burst(g, { kind: 'brown', filter: 'bandpass', freq: open ? 500 : 700, freq1: open ? 900 : 450, q: 1.2, at: t, attack: 0.04, decay: 0.32, gain: 0.32 })
+      burst(g, { kind: 'pink', filter: 'highpass', freq: 2500, at: t + 0.03, decay: 0.25, gain: 0.04 })
+      tone(g, { f0: rand(130, 160), f1: 80, at: t + 0.34, decay: 0.12, gain: 0.14 })
+      burst(g, { kind: 'brown', filter: 'lowpass', freq: 800, at: t + 0.34, decay: 0.06, gain: 0.18 })
+    }),
+  /** A cupboard door: a short creak, or the click of it shutting. */
+  cupboard: (open: boolean) =>
+    play((g, t) => {
+      if (open) {
+        tone(g, { f0: rand(380, 430), f1: rand(250, 300), type: 'sawtooth', at: t + 0.04, attack: 0.08, decay: 0.45, gain: 0.025, vibrato: 7 })
+        burst(g, { freq: 2200, q: 5, at: t, decay: 0.03, gain: 0.12 })
+      } else {
+        tone(g, { f0: 150, f1: 90, at: t, decay: 0.12, gain: 0.16 })
+        burst(g, { freq: 2600, q: 4, at: t + 0.02, decay: 0.03, gain: 0.2 })
+      }
+    }),
+  /** A lamp's little switch. */
+  lampSwitch: (on: boolean) =>
+    play((g, t) => {
+      burst(g, { freq: on ? 3400 : 2600, q: 6, at: t, decay: 0.018, gain: 0.22 })
+      tone(g, { f0: on ? 1900 : 1300, at: t, decay: 0.03, gain: 0.05 })
+    }),
+  /** Curtain rings sliding along the rod and the swish of the fabric. */
+  curtains: () =>
+    play((g, t) => {
+      burst(g, { kind: 'pink', filter: 'bandpass', freq: 1800, freq1: 1200, q: 0.8, at: t, attack: 0.1, decay: 0.7, gain: 0.07 })
+      for (let i = 0; i < 6; i++) burst(g, { freq: rand(3500, 5200), q: 8, at: t + i * 0.08 + Math.random() * 0.03, decay: 0.02, gain: 0.05 })
+    }),
 }
+

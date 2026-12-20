@@ -1,6 +1,11 @@
-import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
-import { BufferAttribute, DoubleSide, PlaneGeometry } from 'three'
+import { useCursor } from '@react-three/drei'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useMemo, useRef, useState } from 'react'
+import { BufferAttribute, DoubleSide, MathUtils, PlaneGeometry, type Group } from 'three'
+import { useHome } from '../home'
+import { sfx } from '../sound/sfx'
+import { useStore } from '../store'
+import { Label } from './Label'
 import { ambient, tickAmbient } from '../ambient'
 import { curtainTexture } from '../textures'
 import { drawWindowView } from '../windowView'
@@ -48,5 +53,52 @@ export function Curtain({ side, length, accent }: { side: 1 | -1; length: number
     <mesh geometry={geometry} castShadow receiveShadow>
       <meshStandardMaterial map={curtainTexture(accent)} roughness={0.95} side={DoubleSide} />
     </mesh>
+  )
+}
+
+/** The pair of curtains: click either to draw them across the window or open them again. */
+export function Curtains({ w, h, accent }: { w: number; h: number; accent: string }) {
+  const room = useStore((s) => s.room)
+  const idle = useStore((s) => s.phase === 'idle' && !s.held)
+  const drawn = useHome((s) => !!s.curtains[room])
+  const [hover, setHover] = useState(false)
+  useCursor(hover && idle)
+  const left = useRef<Group>(null)
+  const right = useRef<Group>(null)
+  const openX = w / 2 + 0.33
+  const shutX = w / 4 + 0.03
+  const shutScale = (w / 2 + 0.16) / 0.46
+
+  useFrame((_, dt) => {
+    for (const [g, s] of [[left.current, -1], [right.current, 1]] as const) {
+      if (!g) continue
+      g.position.x = MathUtils.damp(g.position.x, s * (drawn ? shutX : openX - (hover && idle ? 0.04 : 0)), 3.2, dt)
+      g.scale.x = MathUtils.damp(g.scale.x, drawn ? shutScale : 1, 3.2, dt)
+    }
+  })
+
+  const click = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    if (e.delta > 6 || !idle) return
+    useHome.getState().toggleCurtains(room)
+    sfx.curtains()
+  }
+
+  return (
+    <>
+      {([-1, 1] as const).map((s) => (
+        <group
+          key={s}
+          ref={s < 0 ? left : right}
+          position={[s * openX, -0.2, 0.13]}
+          onClick={click}
+          onPointerOver={(e) => (e.stopPropagation(), setHover(true))}
+          onPointerOut={() => setHover(false)}
+        >
+          <Curtain side={s} length={h + 0.85} accent={accent} />
+        </group>
+      ))}
+      {hover && idle && <Label text={drawn ? 'Open the curtains' : 'Draw the curtains'} position={[0, h / 2 + 0.05, 0.3]} height={0.17} />}
+    </>
   )
 }
