@@ -62,7 +62,7 @@ export function useMediaQuery(query: string) {
   return on
 }
 
-export const useReducedMotion = () => useMediaQuery('(prefers-reduced-motion: reduce)')
+export { useCalm as useReducedMotion } from '../../../a11y'
 
 /**
  * Press and hold for `ms` to do something (seal a capsule, twist a lid). Works with a pointer and with

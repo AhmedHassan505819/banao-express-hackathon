@@ -1,5 +1,7 @@
 import { ArrowRight, Hammer, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useDialog } from '../a11y'
+import { openMemory } from '../roomActions'
 import {
   cellKey,
   layoutRoom,
@@ -36,6 +38,7 @@ function Plan({ edit }: { edit: boolean }) {
   const here = useStore((s) => s.room)
   const memories = useStore((s) => s.memories)
   const [pick, setPick] = useState<Choice>({ room: here })
+  const dialog = useDialog<HTMLElement>()
   const list = Object.values(rooms)
   const full = list.length >= MAX_ROOMS
 
@@ -88,7 +91,7 @@ function Plan({ edit }: { edit: boolean }) {
 
   return (
     <div className="plan-backdrop" onClick={close}>
-      <section className="plan" role="dialog" aria-modal="true" aria-labelledby="plan-title" onClick={(e) => e.stopPropagation()}>
+      <section ref={dialog} className="plan" role="dialog" aria-modal="true" aria-labelledby="plan-title" onClick={(e) => e.stopPropagation()}>
         <header className="plan-head">
           <div>
             <h2 id="plan-title">House plan</h2>
@@ -190,7 +193,6 @@ function RoomTile({
       className={`plan-room paper-${room.wallpaper} ${picked ? 'picked' : ''}`}
       style={{ ...style, '--wall': p.wall, '--accent': p.accent } as CSSProperties}
       aria-pressed={picked}
-      aria-label={`${room.name}, ${count === 1 ? '1 memory' : `${count} memories`}${here ? ', you are here' : ''}`}
       onClick={onPick}
       onDoubleClick={onGo}
     >
@@ -198,7 +200,7 @@ function RoomTile({
       <Icon size={20} strokeWidth={2} aria-hidden className="plan-icon" />
       <b>{room.name}</b>
       <small>{count === 1 ? '1 memory' : `${count} memories`}</small>
-      {here && <img className="here" src={mascot('mochi')} alt="" title="You are here" />}
+      {here && <img className="here" src={mascot('mochi')} alt="You are here" />}
     </button>
   )
 }
@@ -215,11 +217,13 @@ function RoomCard({ room, here, memories, onGo }: { room: Room; here: boolean; m
             const Icon = KIND_ICON[m.kind]
             return (
               <li key={m.id}>
-                <span className="dot" style={{ background: m.color }} aria-hidden>
-                  <Icon size={13} strokeWidth={2.25} />
-                </span>
-                {m.title}
-                <small>{m.kind === 'box' ? BOX_STYLES[m.style ?? 'gift'].name : KIND_INFO[m.kind].name}</small>
+                <button onClick={() => openMemory(m.id)} title={`Open ${m.title}`}>
+                  <span className="dot" style={{ background: m.color }} aria-hidden>
+                    <Icon size={13} strokeWidth={2.25} />
+                  </span>
+                  {m.title}
+                  <small>{m.kind === 'box' ? BOX_STYLES[m.style ?? 'gift'].name : KIND_INFO[m.kind].name}</small>
+                </button>
               </li>
             )
           })}

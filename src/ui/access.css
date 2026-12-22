@@ -1,0 +1,172 @@
+/* ================================================ for screen readers, and for whoever arrives by keyboard */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* out of sight until Tab reaches something inside */
+.tab-reveal:not(:focus-within) { clip-path: inset(50%); pointer-events: none; }
+[tabindex='-1']:focus-visible { outline: none; }
+
+/* ------------------------------------------------ everything in the room, as a list */
+.room-nav { position: relative; }
+button.room-chip { color: var(--ink); line-height: 1.45; text-align: left; }
+button.room-chip:hover { box-shadow: 3px 4px 0 var(--ink); }
+.room-list {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.room-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.room-list button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: none;
+  border-radius: 12px;
+  box-shadow: none;
+  font-size: var(--t-small);
+  text-align: left;
+}
+.room-list button:hover:not(:disabled), .room-list button.on { background: #fff0f5; transform: none; }
+.room-list button svg { flex: none; }
+.room-list small { display: block; font-weight: 400; font-size: var(--t-meta); color: var(--muted); }
+.hud-bottom .held { display: inline-flex; align-items: center; gap: 12px; }
+.hud-bottom .held button { pointer-events: auto; flex: none; font-size: var(--t-small); padding: 0.35em 1em; }
+
+/* memories in the house plan open from the list */
+.plan-memories button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  justify-items: start;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin-left: -8px;
+  color: var(--ink);
+  background: none;
+  border-radius: 12px;
+  box-shadow: none;
+  font-weight: 600;
+  text-align: left;
+}
+.plan-memories li { display: block; }
+.plan-memories { gap: 2px; }
+.plan-memories button:hover { background: #fff0f5; transform: none; }
+.plan-room small { white-space: nowrap; }
+
+/* things in a keepsake box */
+.box-list {
+  position: absolute;
+  top: 48px;
+  left: 12px;
+  z-index: 1;
+  max-width: min(320px, 80%);
+  max-height: calc(100% - 130px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+}
+.box-list .chip { width: 100%; justify-content: flex-start; text-align: left; min-height: 40px; border-radius: 12px; }
+
+/* ------------------------------------------------ the pet's memory of the day */
+.recall h2 { margin: 0 0 4px; font-size: var(--t-h3); line-height: 1.2; }
+.recall .recall-when { font-weight: 700; color: #a8325c; }
+.recall .coach-actions { grid-column: 1 / -1; margin-top: 8px; flex-wrap: wrap; }
+.recall .coach-actions button { min-height: 36px; font-size: var(--t-small); padding: 0.4em 1em; }
+.recall .coach-actions .link { padding: 0; margin-right: auto; color: var(--muted); font-size: var(--t-meta); }
+
+/* ------------------------------------------------ settings */
+.modal-backdrop.access-backdrop { z-index: 110; }
+.modal.access { width: min(520px, 100%); }
+.access section { margin-top: 20px; }
+.access h3 { margin: 0 0 4px; font-size: var(--t-h3); }
+.switch, .switch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  color: var(--ink);
+}
+.switch { background: none; border-radius: 10px; box-shadow: none; font-weight: 400; text-align: left; }
+.switch:hover, .switch:active { transform: none; box-shadow: none; }
+.switch b, .switch-row b { font-weight: 700; }
+.switch small { display: block; font-size: var(--t-small); color: var(--muted); line-height: 1.4; }
+.switch i { position: relative; flex: none; width: 48px; height: 28px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; transition: background-color 0.15s; }
+.switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); transition: translate 0.15s; }
+.switch[aria-checked='true'] i { background: #f4a6b8; }
+.switch[aria-checked='true'] i::after { translate: 20px 0; }
+.learned { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 6px 0 10px; padding: 12px 14px; background: var(--paper-2); border-radius: 14px; font-size: var(--t-small); }
+.learned p, .learned ul { margin: 0; padding: 0; list-style: none; }
+.learned button { flex: none; }
+
+@media (max-width: 600px) {
+  nav.lp-nav .lp-access span { display: none; }
+  /* no room for these two up here: they're in the accessibility settings as well */
+  .hud-actions .sound-toggle { display: none; }
+}
+/* top bar: with big text or a narrow window, icons speak for themselves */
+@media (max-width: 900px) { .hud-actions .plan-label, .hud-actions .house-name { display: none; } }
+[style*='font-size: 1'] .hud-actions .plan-label { display: none; }
+
+/* ================================================ high contrast */
+html[data-strong] {
+  --ink: #000;
+  --ink-deep: #000;
+  --paper: #fff;
+  --paper-2: #fff;
+  --muted: #2b2b2b;
+  --line: #000;
+}
+html[data-strong] :focus-visible { outline: 4px solid #0047d6; outline-offset: 2px; }
+html[data-strong] :is(.modal-backdrop, .plan-backdrop, .stage) { backdrop-filter: none; }
+html[data-strong] .modal-backdrop, html[data-strong] .plan-backdrop { background: rgba(0, 0, 0, 0.75); }
+html[data-strong] :is(button.ghost, .hud-bottom span, .lp-nav .lp-link, .lp-mark, .lp-user, .box-hint, .plan-room b, .plan-room small) { background: #fff; color: #000; }
+html[data-strong] :is(button.ghost, .hud-bottom span, .chip, .coach, .icon-btn) { border: 2px solid #000; }
+html[data-strong] ::placeholder { color: #4a4a4a; }
+html[data-strong] .danger, html[data-strong] .recall .recall-when { color: #a00020 !important; }
+html[data-strong] :is(.on, .room-list button:hover, .plan-memories button:hover) { background-color: #ffe97a; }
+html[data-strong] .switch[aria-checked='true'] i { background: #ffe97a; }
+html[data-strong] .landing :is(p, small, span:not(.sr-only)) { color: #000; }
+html[data-strong] .landing button:not(.lp-link):not(.ghost) span { color: inherit; }
+
+/* ================================================ plain writing */
+html[data-plain] { --font-hand: var(--font-ui); --t-hand: 1.0625rem; }
+
+/* ================================================ less motion */
+html[data-calm] :is(*, *::before, *::after) {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+.hud-bottom .held-words { padding: 0; background: none !important; border: 0 !important; box-shadow: none; }
+nav.lp-nav { gap: 8px; }
+nav.lp-nav .lp-access { margin-left: auto; }
+/* the hint wraps instead of sliding under "New memory" when the text is large */
+@media (min-width: 901px) { .hud-bottom > span { max-width: calc(100vw - 24rem); border-radius: 22px; } }
+nav.lp-nav > * { white-space: nowrap; flex: none; }
+.house-initial::before { content: attr(data-initial); }
+/* without the blur, the room's own bar would show through behind an open memory's name */
+html[data-strong]:has(.stage) .hud-top { visibility: hidden; }

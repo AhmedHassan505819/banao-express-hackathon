@@ -93,7 +93,7 @@ html, body, #root {
 [data-shelled] .lp-copy { animation: none; }
 
 ::selection { background: #ffd6e4; color: var(--ink); }
-:focus-visible { outline: 3px solid #8ecbff; outline-offset: 2px; }
+:focus-visible { outline: 3px solid #2f7fd6; outline-offset: 2px; }
 * { scrollbar-width: thin; scrollbar-color: rgba(58, 42, 74, 0.3) transparent; }
 
 h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: 0; text-wrap: balance; }
@@ -334,6 +334,8 @@ button.ghost.icon { position: relative; display: inline-grid; place-items: cente
 .modal h2 { margin: 0 0 16px; font-size: var(--t-h2); line-height: 1.15; }
 .modal.small { width: min(420px, 100%); }
 .modal.small h2 { font-size: var(--t-h3); margin-bottom: 8px; }
+/* sign-in opens from the landing page and onboarding (z 100), so it sits above them */
+.modal-backdrop.account-backdrop { z-index: 110; }
 .modal-backdrop.confirm { z-index: 120; }
 /* the buttons stay in reach however long the dialog is: they ride the bottom edge while its body scrolls */
 .modal { padding-bottom: 0; }
@@ -430,7 +432,7 @@ button.ghost.icon { position: relative; display: inline-grid; place-items: cente
   outline: none;
 }
 .field input:focus, textarea:focus, .title-input:focus, .link-box input:focus, .riddle-form input:focus { border-color: var(--ink); }
-::placeholder { color: #9a8fa8; opacity: 1; }
+::placeholder { color: #756886; opacity: 1; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatches button {

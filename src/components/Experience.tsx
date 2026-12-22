@@ -19,6 +19,7 @@ import { isSolid } from '../petWorld'
 import { Decor, LIGHT_ONLY } from './Furniture'
 import { useHome } from '../home'
 import { homeFx } from '../homeFx'
+import { moodFx, tickMood } from '../moodFx'
 import { RoomShell, SUN_LOCAL } from './RoomShell'
 import { Slot } from './Slot'
 import { AmbientDriver } from './WindowLife'
@@ -47,6 +48,9 @@ const SUN_GOLD = new Color('#ffb27a')
 const MOON = new Color('#8fa6ff')
 const SKY_DAY = new Color('#fff8f0')
 const SKY_NIGHT = new Color('#7f8fcf')
+const moodTint = new Color('#fff8f0') // eases from one mood's colour to the next
+const moodWant = new Color()
+const CEILING = new Color('#ffcf99')
 
 /** A point light; fire and candle flames flicker a little. */
 function Lamp({ pos, color, intensity, distance, flicker, switchKey }: { pos: [number, number, number]; color: string; intensity: number; distance: number; flicker: number; switchKey: string }) {
@@ -127,6 +131,8 @@ export function Experience({ live = true }: { live?: boolean }) {
   const scene = useThree((s) => s.scene)
   useFrame((_, dt) => {
     const { day, golden, night, overcast } = sky
+    tickMood(dt)
+    moodTint.lerp(moodWant.set(moodFx.tint), Math.min(1, dt * 0.8))
     homeFx.curtain = MathUtils.damp(homeFx.curtain, curtainsDrawn ? 0 : 1, 2.2, dt)
     const lit = lampKeys.length ? lampKeys.filter((k) => lightsState[k] !== false).length / lampKeys.length : 1
     homeFx.lamps = MathUtils.damp(homeFx.lamps, lit, 6, dt)
@@ -135,17 +141,20 @@ export function Experience({ live = true }: { live?: boolean }) {
     scene.environmentIntensity = (1 - 0.72 * night) * (1 - 0.18 * overcast * day)
     const sun = sunLight.current
     if (sun) {
-      sun.intensity = (2.4 * (0.35 + 0.65 * ambient.sun) * day * (1 - 0.6 * overcast) + 0.55 * night) * through
-      sun.color.copy(SUN_DAY).lerp(SUN_GOLD, golden).lerp(MOON, night)
+      sun.intensity = (2.4 * (0.35 + 0.65 * ambient.sun) * day * (1 - 0.6 * overcast) + 0.55 * night) * through * moodFx.sun
+      sun.color.copy(SUN_DAY).lerp(SUN_GOLD, golden).lerp(moodTint, 0.35 * moodFx.amount).lerp(MOON, night)
     }
     if (ambientRef.current) ambientRef.current.intensity = 0.2 - 0.12 * night
     if (hemiRef.current) {
       hemiRef.current.intensity = 0.5 * (1 - 0.65 * night) * (1 - 0.15 * overcast)
-      hemiRef.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, night)
+      hemiRef.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, night).lerp(moodTint, 0.6 * moodFx.amount)
     }
     // the room's warm glow after dark comes from its lamps: switch them all off and it's moonlight only
-    if (nightGlow.current) nightGlow.current.intensity = (1.5 * night + 0.6 * overcast * day) * (0.12 + 0.88 * homeFx.lamps)
-    scene.environmentIntensity *= 0.55 + 0.45 * Math.max(homeFx.curtain * (1 - night), 0.6 + 0.4 * homeFx.lamps)
+    if (nightGlow.current) {
+      nightGlow.current.intensity = (1.5 * night + 0.6 * overcast * day + moodFx.glow) * (0.12 + 0.88 * homeFx.lamps)
+      nightGlow.current.color.copy(CEILING).lerp(moodTint, moodFx.amount)
+    }
+    scene.environmentIntensity *= moodFx.fill * (0.55 + 0.45 * Math.max(homeFx.curtain * (1 - night), 0.6 + 0.4 * homeFx.lamps))
   })
 
   if (!layout) return null

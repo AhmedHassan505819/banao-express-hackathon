@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowRight, LogIn } from 'lucide-react'
+import { Accessibility, ArrowDown, ArrowRight, LogIn } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { calm, useAccess } from '../a11y'
 import { cam } from '../cam'
 import { cloudEnabled, useAccount } from '../cloud'
 import { keepsakeUrl, type MemoryKind } from '../memories'
@@ -11,7 +12,7 @@ import './landing.css'
 /** While nothing in particular is being shown, the room behind turns slowly, like someone looking around. */
 export function useDrift(on: boolean) {
   useEffect(() => {
-    if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!on || calm()) return
     let raf = 0
     const t0 = performance.now()
     const base = cam.targetYaw
@@ -141,6 +142,9 @@ export function Landing({ loading, progress, onBuild, onEnter, onSample, onSignI
           </svg>
           Memory House
         </span>
+        <button className="lp-link lp-access" onClick={() => useAccess.getState().change({ open: true })}>
+          <Accessibility size={16} strokeWidth={2.25} aria-hidden /> <span>Accessibility</span>
+        </button>
         {cloudEnabled && !user && (
           <button className="lp-link" onClick={onSignIn}>
             <LogIn size={15} strokeWidth={2.25} aria-hidden /> Sign in

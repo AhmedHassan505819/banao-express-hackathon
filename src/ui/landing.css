@@ -9,7 +9,7 @@
   color: var(--ink);
 }
 .landing ::selection { background: #ffc9d9; color: var(--ink-deep); }
-.landing :focus-visible { outline: 3px solid #f48fb1; outline-offset: 3px; }
+.landing :focus-visible { outline: 3px solid #c93f6f; outline-offset: 3px; }
 
 .lp-nav {
   position: fixed;

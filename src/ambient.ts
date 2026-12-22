@@ -5,6 +5,7 @@
  */
 
 import { Color } from 'three'
+import { calm } from './a11y'
 import { homeFx } from './homeFx'
 import { sky, tickSky } from './sky'
 
@@ -55,7 +56,7 @@ export function tickAmbient(dt: number) {
 
   if (t > next.gust) {
     // mostly gentle air, sometimes a real gust
-    breezeTarget = Math.random() < 0.3 ? rand(0.65, 1) : rand(0.08, 0.4)
+    breezeTarget = calm() ? 0.04 : Math.random() < 0.3 ? rand(0.65, 1) : rand(0.08, 0.4)
     next.gust = t + rand(4, 11)
   }
   if (t > next.cloud) {

@@ -64,4 +64,5 @@ export function Coach() {
   )
 }
 
+export const coachDone = () => Number(localStorage.getItem(KEY) ?? 0) >= TIPS.length
 export const resetCoach = () => localStorage.removeItem(KEY)

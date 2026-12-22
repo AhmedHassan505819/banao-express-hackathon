@@ -1,3 +1,4 @@
+import { moodFx } from '../moodFx'
 import { audio, bell, rand, useSound, whenReady } from './engine'
 
 /**
@@ -7,8 +8,8 @@ import { audio, bell, rand, useSound, whenReady } from './engine'
  */
 
 const BPM = 76
-const BEAT = 60 / BPM
-const BAR = BEAT * 3
+/** One beat in seconds: a little quicker or slower with the room's mood (see learn.ts). */
+const beat = () => 60 / (BPM * moodFx.tempo)
 
 // F major: I - vi - IV - V, then I - iii - IV - V (MIDI note numbers)
 const PROGRESSIONS = [
@@ -36,6 +37,7 @@ let restBars = 0
 
 function scheduleBar(at: number) {
   const g = audio()!
+  const BEAT = beat()
   const prog = PROGRESSIONS[Math.floor(bar / 8) % PROGRESSIONS.length]
   const chord = prog[Math.floor(bar / 2) % prog.length]
 
@@ -78,7 +80,7 @@ export function startMusic() {
       while (next < ctx.currentTime + 0.6) {
         if (next < ctx.currentTime) next = ctx.currentTime + 0.05
         scheduleBar(next)
-        next += BAR
+        next += beat() * 3
       }
     }, 150)
   })

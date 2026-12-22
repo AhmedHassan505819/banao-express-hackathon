@@ -1,5 +1,6 @@
 import { Lock, X } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useDialog } from '../../a11y'
 import { LockDialog } from '../locks/LockDialog'
 import { VISIT } from '../../visit'
 import { closeInspect } from '../../inspect'
@@ -27,6 +28,7 @@ export function MemoryStage({ m, children, meta, wide = false }: { m: Memory; ch
   const now = useNow(1000, isSealed(m))
   const locked = isLocked(m, now)
   const [locking, setLocking] = useState(false)
+  const dialog = useDialog<HTMLDivElement>()
 
   const remove = async () => {
     const ok = await confirmDialog({ title: `Delete "${m.title}"?`, body: "Everything inside it goes too. This can't be undone.", yes: 'Delete', danger: true })
@@ -34,7 +36,7 @@ export function MemoryStage({ m, children, meta, wide = false }: { m: Memory; ch
   }
 
   return (
-    <div className={`stage${wide ? ' wide' : ''}`} style={{ '--mem': m.color } as CSSProperties} role="dialog" aria-label={m.title}>
+    <div ref={dialog} className={`stage${wide ? ' wide' : ''}`} style={{ '--mem': m.color } as CSSProperties} role="dialog" aria-modal="true" aria-label={m.title}>
       <header className="stage-head">
         <div className="stage-title">
           <span className="stage-kind">

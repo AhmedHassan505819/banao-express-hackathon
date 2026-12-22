@@ -1,6 +1,7 @@
 import { Flame, Gift, KeyRound, LockOpen, Plus, Users, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BOX_STYLES, boxImage, KIND_INFO, type BoxStyle, type MemoryKind, type VaultKind } from '../memories'
+import { useDialog } from '../a11y'
 import { useStore } from '../store'
 import { KIND_ICON } from './icons'
 
@@ -54,6 +55,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const [color, setColor] = useState(KIND_INFO.box.colors[0])
   const [intent, setIntent] = useState<VaultKind | undefined>()
   const info = KIND_INFO[kind]
+  const dialog = useDialog<HTMLDivElement>()
   const colors = kind === 'box' && !info.colors.includes(BOX_STYLES[style].color) ? [BOX_STYLES[style].color, ...info.colors.slice(0, 4)] : info.colors
 
   useEffect(() => {
@@ -70,7 +72,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="create-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-labelledby="create-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="create-title">Keep a new memory</h2>
         <div className="field first ideas">
           <span>Need an idea?</span>

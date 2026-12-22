@@ -1,9 +1,11 @@
 import { PerformanceMonitor, useProgress } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import gsap from 'gsap'
-import { Map as MapIcon, Share2 } from 'lucide-react'
+import { Accessibility, Map as MapIcon, Share2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PCFShadowMap } from 'three'
+import { useAccess } from './a11y'
+import { putDown } from './roomActions'
 import { initCloud, useAccount } from './cloud'
 import { prefetchHouse } from './prefetch'
 import { loadVisit } from './share'
@@ -16,7 +18,11 @@ import { Experience } from './components/Experience'
 import { useStore, type Saved } from './store'
 import { faceWindow } from './tour'
 import { arrive } from './travel'
+import { AccessMenu } from './ui/AccessMenu'
 import { AccountDialog } from './ui/Account'
+import { Announcer } from './ui/Announcer'
+import { RecallCard, resetRecall } from './ui/RecallCard'
+import { RoomList } from './ui/RoomList'
 import { Coach, resetCoach } from './ui/Coach'
 import { ConfirmDialog, confirmDialog } from './ui/Confirm'
 import { CreateMemory } from './ui/CreateMemory'
@@ -66,7 +72,6 @@ export default function App() {
   const phase = useStore((s) => s.phase)
   const plan = useStore((s) => s.plan)
   const heldTitle = useStore((s) => (s.held ? s.memories[s.held]?.title : null))
-  const count = useStore((s) => Object.values(s.memories).filter((m) => m.room === s.room).length)
   const user = useAccount((s) => s.user)
   const visitOwner = useStore((s) => s.profile?.name ?? '')
 
@@ -146,6 +151,7 @@ export default function App() {
     setAccount(false)
     cut(() => {
       useStore.getState().loadSample()
+      resetRecall()
       setMode('house')
     })
   }
@@ -181,6 +187,8 @@ export default function App() {
         dpr={low ? [1, 1.5] : [1, 1.75]}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         camera={{ fov: 62, near: 0.05, far: 40 }}
+        role="img"
+        aria-label={`3D view of the ${roomName}`}
       >
         {/* step down for good if the frame rate keeps sagging */}
         <PerformanceMonitor flipflops={2} onDecline={dropQuality} />
@@ -191,13 +199,13 @@ export default function App() {
       {inHouse && (
         <>
           <header className="hud-top">
-            <span className="room-chip">
-              {roomName}
-              <small>{count === 1 ? '1 memory' : `${count} memories`}</small>
-            </span>
+            <RoomList />
             <div className="hud-actions">
               <SkyMenu />
               <SoundToggle />
+              <button className="ghost icon access-btn" onClick={() => useAccess.getState().change({ open: true })} aria-label="Accessibility and privacy" title="Accessibility and privacy">
+                <Accessibility size={16} strokeWidth={2.25} aria-hidden />
+              </button>
               {!VISIT && (
                 <button className="ghost share-btn" onClick={() => setSharing(true)} aria-label="Share your house" title="Share your house">
                   <Share2 size={16} strokeWidth={2.25} aria-hidden /> <span className="plan-label">Share</span>
@@ -212,9 +220,7 @@ export default function App() {
                 </a>
               ) : (
                 <button className="ghost house-btn" onClick={() => setAccount(true)} aria-label={`${houseName}: your house and account`}>
-                  <span className="house-initial" aria-hidden>
-                    {(user?.name ?? houseName).slice(0, 1).toUpperCase()}
-                  </span>
+                  <span className="house-initial" aria-hidden data-initial={(user?.name ?? houseName).slice(0, 1).toUpperCase()} />
                   <span className="house-name">{houseName}</span>
                 </button>
               )}
@@ -225,7 +231,10 @@ export default function App() {
             <footer className="hud-bottom">
               {heldTitle ? (
                 <span className="held">
-                  Carrying <b>{heldTitle}</b>. Click any glowing spot to put it down, here or in another room
+                  <span className="held-words">
+                    Carrying <b>{heldTitle}</b>. Click any glowing spot to put it down, here or in another room
+                  </span>
+                  <button onClick={putDown}>Put it here</button>
                 </span>
               ) : (
                 <span>
@@ -241,6 +250,7 @@ export default function App() {
           <HousePlan />
           <PetMenu />
           {!VISIT && <Coach />}
+          {!VISIT && <RecallCard />}
         </>
       )}
 
@@ -253,7 +263,9 @@ export default function App() {
       )}
       {mode === 'onboarding' && <Onboarding loading={loadingNow} progress={progress} initialName={firstName} onBack={abandon} onDone={movedIn} />}
       {account && <AccountDialog signInOnly={mode === 'landing'} onClose={() => setAccount(false)} onNewHouse={() => build()} onSample={sample} />}
+      <AccessMenu />
       <ConfirmDialog />
+      <Announcer />
 
       <div className="bar top" />
       <div className="bar bottom" />

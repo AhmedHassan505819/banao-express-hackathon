@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import { MathUtils, Vector3 } from 'three'
+import { calm } from './a11y'
 import { cam, EYE, shortest } from './cam'
 import { petAt } from './petWorld'
 import { usePet } from './pet'
@@ -26,7 +27,7 @@ function glide(eye: Vector3, target: Vector3, offsetYaw = 0) {
   const yaw = Math.atan2(-d.x, -d.z) + offsetYaw
   const pitch = Math.atan2(d.y, Math.hypot(d.x, d.z))
   gsap.killTweensOf(cam.pos)
-  gsap.to(cam.pos, { x: eye.x, y: eye.y, z: eye.z, duration: 1.6, ease: 'power3.inOut' })
+  gsap.to(cam.pos, { x: eye.x, y: eye.y, z: eye.z, duration: calm() ? 0.01 : 1.6, ease: 'power3.inOut' })
   cam.targetYaw = shortest(cam.yaw, yaw)
   cam.targetPitch = pitch
 }
@@ -63,7 +64,7 @@ export function showKind(kind: MemoryKind, side: 1 | -1): boolean {
 export function followPet(side: 1 | -1): () => void {
   useStore.getState().setShowcase(null)
   gsap.killTweensOf(cam.pos)
-  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: 1.4, ease: 'power3.inOut' })
+  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: calm() ? 0.01 : 1.4, ease: 'power3.inOut' })
   const lean = innerWidth > 900 ? -side * 0.32 : 0
   let raf = 0
   const tick = () => {
@@ -84,7 +85,7 @@ export function endTour() {
   const win = getLayout()?.window
   const [wx, , wz] = win ? onWall(win, 0) : [0, 0, -1]
   gsap.killTweensOf(cam.pos)
-  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: 1.4, ease: 'power3.inOut' })
+  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: calm() ? 0.01 : 1.4, ease: 'power3.inOut' })
   cam.targetYaw = shortest(cam.yaw, Math.atan2(-wx, -wz))
   cam.targetPitch = -0.05
 }

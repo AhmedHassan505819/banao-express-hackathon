@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useDialog } from '../a11y'
 import { cloudEnabled } from '../cloud'
 import { existingShare, shareHouse } from '../share'
 import { useStore } from '../store'
@@ -35,10 +36,11 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   }
 
   const [done, total] = progress
+  const dialog = useDialog<HTMLDivElement>()
 
   return (
     <div className="modal-backdrop" onClick={() => !busy && onClose()}>
-      <div className="modal small share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} className="modal small share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(e) => e.stopPropagation()}>
         <img className="share-mascot" src={mascot('mochi-wave')} alt="" />
         <h2 id="share-title">Invite people round</h2>
         <p className="lock-note">

@@ -1,5 +1,6 @@
 import { Cloud, CloudOff, LogOut, Mail, X } from 'lucide-react'
 import { useState } from 'react'
+import { useDialog } from '../a11y'
 import { cloudEnabled, googleEnabled, sendMagicLink, signInWithGoogle, signOut, useAccount } from '../cloud'
 import { useStore } from '../store'
 
@@ -11,6 +12,7 @@ export function AccountDialog({ onClose, onNewHouse, onSample, signInOnly = fals
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const dialog = useDialog<HTMLDivElement>({ onEscape: onClose })
 
   const send = async () => {
     setBusy(true)
@@ -26,8 +28,8 @@ export function AccountDialog({ onClose, onNewHouse, onSample, signInOnly = fals
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal account" role="dialog" aria-modal="true" aria-labelledby="account-title" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop account-backdrop" onClick={onClose}>
+      <div ref={dialog} className="modal account" role="dialog" aria-modal="true" aria-labelledby="account-title" onClick={(e) => e.stopPropagation()}>
         <header className="account-head">
           <h2 id="account-title">{signInOnly && !user ? 'Sign in' : (profile?.houseName ?? 'The sample house')}</h2>
           <button className="icon-btn" aria-label="Close" onClick={onClose}>

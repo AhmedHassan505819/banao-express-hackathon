@@ -1,5 +1,6 @@
 import { Heart, Lock, X } from 'lucide-react'
 import { useEffect } from 'react'
+import { useDialog } from '../a11y'
 import { fullness, heartsOf, petImage, PETS, TRICKS, usePet, type PetKind } from '../pet'
 import { useStore } from '../store'
 import { useNow } from '../useNow'
@@ -14,6 +15,7 @@ export function PetMenu() {
   const now = useNow(30_000, !!open)
   const hearts = heartsOf(xp)
   const tummy = fullness(fedAt, now)
+  const panel = useDialog<HTMLElement>({ on: !!open, trap: false })
 
   useEffect(() => {
     if (!open) return
@@ -29,7 +31,7 @@ export function PetMenu() {
   const mood = tummy < 0.25 ? 'Hungry' : hearts >= 4 ? 'Adores you' : hearts >= 2 ? 'Happy' : 'Curious about you'
 
   return (
-    <aside className="pet-menu" aria-label={PETS[open].name}>
+    <aside ref={panel} className="pet-menu" aria-label={PETS[open].name}>
       <header>
         <img src={petImage(open)} alt="" />
         <div>

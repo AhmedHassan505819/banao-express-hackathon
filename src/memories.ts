@@ -176,6 +176,7 @@ const DAY = 86_400_000
 export function demoMemories(now = Date.now()): Record<string, Memory> {
   const t = (daysAgo: number) => now - daysAgo * DAY
   const thing = (daysAgo: number, text: string, extra: Partial<Thing> = {}): Thing => ({ id: uid(), at: t(daysAgo), text, ...extra })
+  const lastYear = new Date(now).setFullYear(new Date(now).getFullYear() - 1) // so there's always an "on this day"
   const list: Memory[] = [
     // bedroom: bed, nightstand, desk, dresser, table, floor
     {
@@ -187,9 +188,9 @@ export function demoMemories(now = Date.now()): Record<string, Memory> {
       slot: 0,
       createdAt: t(40),
       things: [
-        thing(40, 'Moved into the new house today. The attic smells like old books and rain. I already love it.'),
-        thing(12, "Found grandma's recipe card tucked inside a cookbook. It's going in a keepsake box so I never lose it."),
-        thing(1, 'Started building a memory palace. Every room holds a different part of my life.'),
+        thing(40, 'Moved into the new house today. The attic smells like old books and rain. I already love it.', { mood: 'excited' }),
+        thing(12, "Found grandma's recipe card tucked inside a cookbook. It's going in a keepsake box so I never lose it.", { mood: 'tender' }),
+        thing(1, 'Started building a memory palace. Every room holds a different part of my life.', { mood: 'cosy' }),
       ],
     },
     {
@@ -219,6 +220,7 @@ export function demoMemories(now = Date.now()): Record<string, Memory> {
       things: [
         thing(18, 'Side A: songs from the road trip. Side B: songs we pretended not to like.', { sticker: 'cassette' }),
         thing(17, 'The bracelet you made me at summer camp.', { sticker: 'bracelet' }),
+        { ...thing(0, 'Our song came on and nobody in the car said a word.', { sticker: 'tickets' }), at: lastYear },
       ],
     },
     {

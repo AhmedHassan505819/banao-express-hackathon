@@ -14,6 +14,7 @@ import {
   Vector3,
 } from 'three'
 import { cam } from '../cam'
+import { recall } from '../learn'
 import { inspect } from '../inspect'
 import { formatDate, KEEPSAKES, isSealed, type KeepsakeId } from '../memories'
 import { fullness, PETS, usePet, type PetAction, type PetKind } from '../pet'
@@ -294,11 +295,11 @@ export function Pet({ kind }: { kind: PetKind }) {
         st.trick = null
         st.mode = 'idle'
       } else {
-        // the oldest things are the ones we forget
-        const sorted = here.sort((a, b) => a.createdAt - b.createdAt)
-        const m = Math.random() < 0.6 ? sorted[0] : pick(sorted)
+        // today's date in another year, or one you've drifted away from; else the oldest (see learn.ts)
+        const best = recall(here)[0]
+        const m = here.find((x) => x.id === best?.id) ?? here.sort((a, b) => a.createdAt - b.createdAt)[0]
         const slot = getLayout()?.slots[m.slot]
-        st.trick.data = { id: m.id, x: slot?.pos[0] ?? 0, z: slot?.pos[2] ?? 0, title: m.title, at: m.createdAt }
+        st.trick.data = { id: m.id, x: slot?.pos[0] ?? 0, z: slot?.pos[2] ?? 0, title: m.title, when: best?.id === m.id && best.score >= 85 ? best.headline.toLowerCase() : `from ${formatDate(m.createdAt)}` }
         speak(kind === 'dango' ? 'Sniff sniff... I smell something!' : 'Sniff sniff... this way!')
       }
       pet.gain(1, kind)
@@ -600,7 +601,7 @@ export function Pet({ kind }: { kind: PetKind }) {
           }
           break
         case 'dig': {
-          const d = trick.data as { id: string; x: number; z: number; title: string; at: number } | undefined
+          const d = trick.data as { id: string; x: number; z: number; title: string; when: string } | undefined
           if (!d) {
             done()
             break
@@ -616,7 +617,7 @@ export function Pet({ kind }: { kind: PetKind }) {
             st.look = new Vector3(d.x, 0, d.z)
             st.leanTo = 0.8
             sfx.dig()
-            speak(`Remember this? "${d.title}", from ${formatDate(d.at)}.`)
+            speak(`Remember this? "${d.title}", ${d.when}.`)
           } else if (trick.step === 2) {
             st.dig = 1
             st.squash = Math.abs(Math.sin(age * 10)) * 0.08

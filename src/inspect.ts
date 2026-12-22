@@ -1,10 +1,14 @@
 import gsap from 'gsap'
 import { MathUtils, Vector3 } from 'three'
+import { calm } from './a11y'
 import { cam, EYE, shortest } from './cam'
 import { heightOf } from './memories'
 import { getLayout, useStore } from './store'
 
 let saved = { yaw: 0, pitch: 0 }
+
+/** How long a camera move takes: with less motion it's a cut. */
+const secs = (n: number) => (calm() ? 0.01 : n)
 
 /** Mini cutscene: lean in toward a memory so its lid can open and the side panel can show what's inside. */
 export function inspect(id: string) {
@@ -32,8 +36,8 @@ export function inspect(id: string) {
   saved = { yaw: cam.yaw, pitch: cam.pitch }
   s.setPhase('inspecting')
   s.setInspecting(id)
-  gsap.to(cam.pos, { x: eye.x, y: eye.y, z: eye.z, duration: 1.1, ease: 'power3.inOut' })
-  gsap.to(cam, { yaw: shortest(cam.yaw, yaw), pitch, duration: 1.1, ease: 'power3.inOut' })
+  gsap.to(cam.pos, { x: eye.x, y: eye.y, z: eye.z, duration: secs(1.1), ease: 'power3.inOut' })
+  gsap.to(cam, { yaw: shortest(cam.yaw, yaw), pitch, duration: secs(1.1), ease: 'power3.inOut' })
 }
 
 /** Step back to the middle of the room. `after` runs once the camera has settled. */
@@ -41,11 +45,11 @@ export function closeInspect(after?: () => void) {
   const s = useStore.getState()
   if (s.phase !== 'inspecting') return
   s.setInspecting(null)
-  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: 0.9, ease: 'power3.inOut' })
+  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: secs(0.9), ease: 'power3.inOut' })
   gsap.to(cam, {
     yaw: shortest(cam.yaw, saved.yaw),
     pitch: saved.pitch,
-    duration: 0.9,
+    duration: secs(0.9),
     ease: 'power3.inOut',
     onComplete: () => {
       cam.targetYaw = cam.yaw
@@ -70,11 +74,11 @@ export function leanTo(target: Vector3, front: Vector3, dist: number, above: num
   const d = target.clone().sub(eye)
   gsap.killTweensOf(cam.pos)
   gsap.killTweensOf(cam, 'targetYaw,targetPitch')
-  gsap.to(cam.pos, { x: eye.x, y: eye.y, z: eye.z, duration: 0.9, ease: 'power3.inOut' })
+  gsap.to(cam.pos, { x: eye.x, y: eye.y, z: eye.z, duration: secs(0.9), ease: 'power3.inOut' })
   gsap.to(cam, {
     targetYaw: shortest(cam.yaw, Math.atan2(-d.x, -d.z)),
     targetPitch: Math.atan2(d.y, Math.hypot(d.x, d.z)),
-    duration: 0.9,
+    duration: secs(0.9),
     ease: 'power3.inOut',
   })
   leaning = true
@@ -84,8 +88,8 @@ export function leanBack() {
   if (!leaning) return
   leaning = false
   gsap.killTweensOf(cam.pos)
-  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: 0.9, ease: 'power3.inOut' })
-  gsap.to(cam, { targetPitch: -0.06, duration: 0.9, ease: 'power3.inOut' })
+  gsap.to(cam.pos, { x: 0, y: EYE, z: 0, duration: secs(0.9), ease: 'power3.inOut' })
+  gsap.to(cam, { targetPitch: -0.06, duration: secs(0.9), ease: 'power3.inOut' })
 }
 // a trip to another room puts the camera back in the middle by itself
 useStore.subscribe((s, prev) => {

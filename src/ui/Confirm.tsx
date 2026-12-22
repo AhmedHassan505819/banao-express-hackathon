@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import { useDialog } from '../a11y'
 
 interface Ask {
   title: string
@@ -20,6 +21,7 @@ export function confirmDialog(opts: Omit<Ask, 'resolve'>) {
 
 export function ConfirmDialog() {
   const ask = useAsk((s) => s.ask)
+  const dialog = useDialog<HTMLDivElement>({ on: !!ask })
 
   useEffect(() => {
     if (!ask) return
@@ -40,7 +42,7 @@ export function ConfirmDialog() {
 
   return (
     <div className="modal-backdrop confirm" onClick={() => close(false)}>
-      <div className="modal small" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} className="modal small" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="confirm-title">{ask.title}</h2>
         {ask.body && <p className="muted">{ask.body}</p>}
         <div className="modal-actions">

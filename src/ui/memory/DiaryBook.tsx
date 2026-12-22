@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, CloudRain, Coffee, Heart, ImagePlus, Moon, PenLine, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { formatDate, type Memory, type Thing } from '../../memories'
+import { MOODS as STAMPS } from '../../moods'
 import { savePhoto } from '../../photos'
 import { useStore } from '../../store'
 import { confirmDialog } from '../Confirm'
@@ -10,14 +11,7 @@ import './views.css'
 
 // ------------------------------------------------------------------ moods
 
-const MOODS: Record<string, { label: string; Icon: LucideIcon; ink: string }> = {
-  sunny: { label: 'Sunny', Icon: Sun, ink: '#d9822b' },
-  cosy: { label: 'Cosy', Icon: Coffee, ink: '#a0623a' },
-  rainy: { label: 'Rainy', Icon: CloudRain, ink: '#4f7fbf' },
-  excited: { label: 'Excited', Icon: Sparkles, ink: '#d0487a' },
-  tender: { label: 'Tender', Icon: Heart, ink: '#c2364f' },
-  sleepy: { label: 'Sleepy', Icon: Moon, ink: '#6d5bb0' },
-}
+const MOODS: Record<string, { label: string; Icon: LucideIcon; ink: string }> = STAMPS
 const MOOD_IDS = Object.keys(MOODS)
 
 const dayDate = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })

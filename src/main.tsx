@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './ui/access.css'
+import './a11y'
 import { bindSounds } from './sound/hooks'
 import { ASK } from './visit'
 

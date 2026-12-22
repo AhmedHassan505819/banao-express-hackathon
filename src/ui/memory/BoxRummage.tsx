@@ -1,8 +1,9 @@
 import { Canvas } from '@react-three/fiber'
 import { Plus, Vibrate } from 'lucide-react'
 import { PCFShadowMap } from 'three'
-import { Suspense, useCallback, useEffect, useState } from 'react'
-import type { Memory } from '../../memories'
+import { Suspense, useCallback, useState } from 'react'
+import { useCalm } from '../../a11y'
+import { KEEPSAKES, shapeOf, type Memory, type Thing } from '../../memories'
 import { useStore } from '../../store'
 import { AddSheet, type NewThing } from './box/capture'
 import { Lightbox } from './box/Lightbox'
@@ -10,15 +11,11 @@ import { BoxScene } from './box/scene'
 import { MemoryStage } from './MemoryStage'
 import './box.css'
 
-function useMedia(query: string) {
-  const [on, setOn] = useState(() => matchMedia(query).matches)
-  useEffect(() => {
-    const mq = matchMedia(query)
-    const fn = () => setOn(mq.matches)
-    mq.addEventListener('change', fn)
-    return () => mq.removeEventListener('change', fn)
-  }, [query])
-  return on
+const SHAPE = { polaroid: 'Photo', film: 'Video', cassette: 'Voice note', note: 'Note', sticker: 'Keepsake' } as const
+/** What to call a thing in the list beside the 3D box (for keyboards and screen readers). */
+const nameOf = (t: Thing) => {
+  const what = t.sticker ? KEEPSAKES[t.sticker] : SHAPE[shapeOf(t)]
+  return t.text ? `${what}: ${t.text.length > 48 ? `${t.text.slice(0, 48).trimEnd()}…` : t.text}` : what
 }
 
 /**
@@ -30,7 +27,7 @@ export default function BoxRummage({ m }: { m: Memory }) {
   const [looking, setLooking] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [shake, setShake] = useState(0)
-  const reduced = useMedia('(prefers-reduced-motion: reduce)')
+  const reduced = useCalm()
 
   const n = m.things.length
   const thing = looking ? m.things.find((t) => t.id === looking) : undefined
@@ -64,6 +61,18 @@ export default function BoxRummage({ m }: { m: Memory }) {
           <p className="box-empty">It's empty. Add a photo, a voice note or a little keepsake.</p>
         ) : (
           <p className="box-hint">Drag things to rummage. Tap one to look closer.</p>
+        )}
+
+        {n > 0 && (
+          <ul className="box-list tab-reveal" aria-label="Things in the box">
+            {m.things.map((t) => (
+              <li key={t.id}>
+                <button className="chip" onClick={() => setLooking(t.id)}>
+                  {nameOf(t)}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
 
         <div className="box-actions">
