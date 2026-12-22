@@ -16,7 +16,7 @@ type Draft =
 
 export type NewThing = Omit<Thing, 'id' | 'at'>
 
-type Facing = 'user' | 'environment'
+export type Facing = 'user' | 'environment'
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
 const MAX_VIDEO = 60 * 1024 * 1024
@@ -228,7 +228,7 @@ export function AddSheet({ onAdd, onClose }: { onAdd: (t: NewThing) => void; onC
   )
 }
 
-function Option({ icon, title, sub, onClick, wide }: { icon: ReactNode; title: string; sub: string; onClick: () => void; wide?: boolean }) {
+export function Option({ icon, title, sub, onClick, wide }: { icon: ReactNode; title: string; sub: string; onClick: () => void; wide?: boolean }) {
   return (
     <button className={`box-option${wide ? ' wide' : ''}`} onClick={onClick}>
       <span className="box-option-icon">{icon}</span>
@@ -243,7 +243,7 @@ function Option({ icon, title, sub, onClick, wide }: { icon: ReactNode; title: s
  * `facing` picks the back camera or the selfie one; a front camera is shown and kept mirrored,
  * the way you see yourself. The flip button only shows when there is a second camera to flip to.
  */
-function CameraShot({ facing, onFlip, onShot, onFallback }: { facing: Facing; onFlip: () => void; onShot: (b: Blob) => void; onFallback: () => void }) {
+export function CameraShot({ facing, onFlip, onShot, onFallback }: { facing: Facing; onFlip: () => void; onShot: (b: Blob) => void; onFallback: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const [state, setState] = useState<'starting' | 'live' | 'denied'>('starting')

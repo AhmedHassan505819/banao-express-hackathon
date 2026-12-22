@@ -4,6 +4,7 @@ import type { Memory } from '../../memories'
 import { deletePhoto, savePhoto, usePhotoUrl } from '../../photos'
 import { useStore } from '../../store'
 import { MemoryStage } from './MemoryStage'
+import { PhotoSheet } from './PhotoSheet'
 import { tintOf, useReducedMotion, capture } from './views/shared'
 import './views.css'
 
@@ -36,7 +37,7 @@ export default function FrameStudio({ m }: { m: Memory }) {
   const boost = useRef(0)
   const raf = useRef(0)
   const frameRef = useRef<HTMLDivElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = useState(false)
 
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
@@ -238,10 +239,10 @@ export default function FrameStudio({ m }: { m: Memory }) {
                     <i className="frame-glare" style={{ '--gx': `${50 + tilt.x * 40}%`, '--gy': `${40 + tilt.y * 30}%` } as CSSProperties} />
                   </>
                 ) : (
-                  <button className="frame-drop" onClick={() => fileRef.current?.click()} disabled={busy}>
+                  <button className="frame-drop" onClick={() => setPicking(true)} disabled={busy}>
                     <ImagePlus size={30} strokeWidth={1.8} aria-hidden />
                     <b>{busy ? 'Hanging it…' : over ? 'Let go to hang it' : 'Drop a photo here'}</b>
-                    <span>or click to choose one</span>
+                    <span>or click to take or choose one</span>
                   </button>
                 )}
               </div>
@@ -268,24 +269,15 @@ export default function FrameStudio({ m }: { m: Memory }) {
               </button>
             )}
             {url && (
-              <button className="ghost" onClick={() => fileRef.current?.click()} disabled={busy}>
+              <button className="ghost" onClick={() => setPicking(true)} disabled={busy}>
                 <RefreshCw size={15} strokeWidth={2.4} aria-hidden /> {busy ? 'Saving…' : 'Swap photo'}
               </button>
             )}
           </div>
         </div>
         {developing && <p className="frame-hint">Developing… give it a shake to hurry it up.</p>}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            void choose(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
       </div>
+      {picking && <PhotoSheet onPhoto={(f) => void choose(f)} onClose={() => setPicking(false)} />}
     </MemoryStage>
   )
 }

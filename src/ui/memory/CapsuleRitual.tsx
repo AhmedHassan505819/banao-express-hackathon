@@ -5,6 +5,7 @@ import { savePhoto } from '../../photos'
 import { useStore } from '../../store'
 import { useNow } from '../../useNow'
 import { MemoryStage } from './MemoryStage'
+import { PhotoSheet } from './PhotoSheet'
 import { Burst, Mochi, Photo, plural, rand, Ring, tintOf, useHold, useReducedMotion, capture } from './views/shared'
 import './views.css'
 
@@ -247,7 +248,8 @@ function Draft({ m }: { m: Memory }) {
   const [sealing, setSealing] = useState(0) // 0 idle, 1 lid on, 2 screwed, 3 locked
   const canRef = useRef<HTMLDivElement>(null)
   const paperRef = useRef<HTMLDivElement>(null)
-  const photoBtn = useRef<HTMLLabelElement>(null)
+  const photoBtn = useRef<HTMLButtonElement>(null)
+  const [picking, setPicking] = useState(false)
 
   const unlockAt = unlockTime(when)
   const okDate = Number.isFinite(unlockAt) && unlockAt > Date.now()
@@ -310,6 +312,7 @@ function Draft({ m }: { m: Memory }) {
 
   return (
     <div className={`capsule draft ${sealing ? 'sealing' : ''}`}>
+      {picking && <PhotoSheet onPhoto={(f) => void addPhoto(f)} onClose={() => setPicking(false)} />}
       <div className="capsule-scene">
         <Can
           m={m}
@@ -379,10 +382,9 @@ function Draft({ m }: { m: Memory }) {
               <button className="capsule-add" onClick={() => setMode('letter')}>
                 <Mail size={20} strokeWidth={2.2} aria-hidden /> Letter
               </button>
-              <label className="capsule-add" ref={photoBtn} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.querySelector('input') as HTMLInputElement)?.click()}>
+              <button className="capsule-add" ref={photoBtn} onClick={() => setPicking(true)}>
                 <ImagePlus size={20} strokeWidth={2.2} aria-hidden /> Photo
-                <input type="file" accept="image/*" hidden onChange={(e) => void addPhoto(e.target.files?.[0])} />
-              </label>
+              </button>
               <button className={`capsule-add ${mode === 'keepsake' ? 'on' : ''}`} aria-expanded={mode === 'keepsake'} onClick={() => setMode(mode === 'keepsake' ? 'idle' : 'keepsake')}>
                 <Gift size={20} strokeWidth={2.2} aria-hidden /> Keepsake
               </button>

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CloudRain, Coffee, Heart, ImagePlus, Moon, PenLine, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ImagePlus, PenLine, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { formatDate, type Memory, type Thing } from '../../memories'
 import { MOODS as STAMPS } from '../../moods'
@@ -6,6 +6,7 @@ import { savePhoto } from '../../photos'
 import { useStore } from '../../store'
 import { confirmDialog } from '../Confirm'
 import { MemoryStage } from './MemoryStage'
+import { PhotoSheet } from './PhotoSheet'
 import { Mochi, Photo, plural, rand, tintOf, useMediaQuery, useReducedMotion, WARM, capture } from './views/shared'
 import './views.css'
 
@@ -431,6 +432,7 @@ function EntryPage({ m, t, n, fresh, still }: PageProps & { t: Thing; n: number 
 
 function BlankPage({ draft, setDraft, ink, n, still, m }: PageProps & { n: number }) {
   const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
   const preview = useObjectUrl(draft.file)
   const empty = !draft.text.trim() && !draft.file
   const submit = async () => {
@@ -491,14 +493,14 @@ function BlankPage({ draft, setDraft, ink, n, still, m }: PageProps & { n: numbe
         />
       </div>
       <footer className="diary-tools">
-        <label className="chip">
+        <button className="chip" onClick={() => setPicking(true)}>
           <ImagePlus size={15} strokeWidth={2} aria-hidden /> {draft.file ? 'Change' : 'Photo'}
-          <input type="file" accept="image/*" hidden onChange={(e) => setDraft((d) => ({ ...d, file: e.target.files?.[0] ?? null }))} />
-        </label>
+        </button>
         <button className="diary-inkit" disabled={empty || busy} onClick={submit}>
           <PenLine size={16} strokeWidth={2.4} aria-hidden /> {busy ? 'Inking…' : 'Ink it'}
         </button>
       </footer>
+      {picking && <PhotoSheet onPhoto={(file) => setDraft((d) => ({ ...d, file }))} onClose={() => setPicking(false)} />}
     </div>
   )
 }
